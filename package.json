@@ -1,6 +1,6 @@
 {
   "name": "ambetter-provider-mcp",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "TypeScript MCP server over Ambetter/Centene official machine-readable provider data using hybrid on-demand downloads (official index -> temporary shard cache).",
   "license": "MIT",
   "type": "module",

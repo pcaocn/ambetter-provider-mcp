@@ -59,6 +59,8 @@ export class Downloader {
   private totalDownloadQueueWaitMs = 0;
   private totalNetworkMs = 0;
   private totalBytesDownloaded = 0;
+  /** Peak active downloads since the last resetBuildPeaks() (per-build gauge). */
+  private buildMaxActiveDownloads = 0;
 
   constructor(cache: FileCache, opts: DownloaderOptions) {
     this.cache = cache;
@@ -86,6 +88,7 @@ export class Downloader {
   getStats(): {
     activeDownloads: number;
     maxActiveDownloads: number;
+    buildMaxActiveDownloads: number;
     totalQueueWaitMs: number;
     totalNetworkMs: number;
     totalBytesDownloaded: number;
@@ -94,6 +97,7 @@ export class Downloader {
     return {
       activeDownloads: this.activeDownloads,
       maxActiveDownloads: this.maxActiveDownloads,
+      buildMaxActiveDownloads: this.buildMaxActiveDownloads,
       totalQueueWaitMs: this.totalDownloadQueueWaitMs,
       totalNetworkMs: this.totalNetworkMs,
       totalBytesDownloaded: this.totalBytesDownloaded,
@@ -101,11 +105,17 @@ export class Downloader {
     };
   }
 
+  /** Reset the per-build peak gauge (lifetime totals are untouched). */
+  resetBuildPeaks(): void {
+    this.buildMaxActiveDownloads = this.activeDownloads;
+  }
+
   private async acquireDownloadSlot(): Promise<number> {
     const waitedFrom = Date.now();
     if (this.activeDownloads < this.opts.maxConcurrentDownloads) {
       this.activeDownloads++;
       this.maxActiveDownloads = Math.max(this.maxActiveDownloads, this.activeDownloads);
+      this.buildMaxActiveDownloads = Math.max(this.buildMaxActiveDownloads, this.activeDownloads);
       return 0;
     }
     // Slot transfers directly to the woken waiter (count unchanged).

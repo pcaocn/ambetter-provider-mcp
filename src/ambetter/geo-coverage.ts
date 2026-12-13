@@ -115,6 +115,15 @@ export interface CoverageProgress {
   maxWriterQueueDepth: number;
   peakRssBytes: number;
   eventLoopDelayP95Ms: number;
+  downloadsSucceeded: number;
+  downloadsFailed: number;
+  /** Process-lifetime downloader totals (for contrast with per-build deltas). */
+  processLifetime?: {
+    queueWaitMs: number;
+    networkMs: number;
+    bytesDownloaded: number;
+    maxActiveDownloads: number;
+  };
 }
 
 export interface CoverageResult {
@@ -332,6 +341,8 @@ export class GeoCoverageManager {
           maxWriterQueueDepth: 0,
           peakRssBytes: 0,
           eventLoopDelayP95Ms: 0,
+          downloadsSucceeded: 0,
+          downloadsFailed: 0,
         },
         errors: [],
         files_downloaded: [],
@@ -416,6 +427,10 @@ export class GeoCoverageManager {
     const processedBefore = building.processedShards();
     const toProcess: Array<{ url: string; kind: ProviderKind }> = [];
     let unchangedSkipped = 0;
+    // Shards verified unchanged this build (HEAD ETag/Last-Modified match):
+    // their previously ingested records legitimately count as current-build
+    // success, unlike historical rows inherited from a copied database.
+    const currentBuildVerifiedUnchanged = new Set<string>();
     const groups: Array<{ kind: ProviderKind; urls: string[] }> = [
       { kind: "individual", urls: requiredIndiv },
       { kind: "facility", urls: requiredFac },
@@ -437,7 +452,10 @@ export class GeoCoverageManager {
           (head.lastModified !== null && row.lastModified !== null && head.lastModified !== row.lastModified) ||
           (head.etag === null && head.lastModified === null);
         if (changed) toProcess.push({ url, kind: g.kind });
-        else unchangedSkipped++;
+        else {
+          unchangedSkipped++;
+          currentBuildVerifiedUnchanged.add(url);
+        }
       }
     }
     // Shards removed upstream (reconciliation happens at publish time).
@@ -457,6 +475,18 @@ export class GeoCoverageManager {
     // cache may temporarily exceed its configured limit while leased).
     const errors: FileError[] = [];
     const filesDownloaded: FileAccess[] = [];
+    // Per-build metrics isolation: snapshot lifetime downloader counters at
+    // build start and report only deltas plus build-scoped peaks. Lifetime
+    // totals remain available (progress.processLifetime / getStats()).
+    const dlStatsStart = this.ds.downloader.getStats();
+    this.ds.downloader.resetBuildPeaks();
+    // Current-build shard outcomes. Publication requires every required
+    // shard to be in committed|verifiedUnchanged and none in failed —
+    // historical processed_shards rows inherited from the copied active DB
+    // never count as current-build success on their own.
+    const currentBuildCommitted = new Set<string>();
+    const currentBuildFailed = new Set<string>();
+    let downloadsFailed = 0;
     const jobs = partitionJobs(toProcess, shardsPerJob);
     let jobsCompleted = 0;
     let activeJobs = 0;
@@ -516,6 +546,7 @@ export class GeoCoverageManager {
     };
 
     const processOneShard = async (item: { url: string; kind: ProviderKind }): Promise<void> => {
+      let stage: "download" | "parse" | "write" = "download";
       try {
         const tDl = Date.now();
         const res = await this.ds.ensureDataFile(item.url, {
@@ -534,6 +565,7 @@ export class GeoCoverageManager {
           sizeBytes: res.entry.sizeBytes,
         });
         await noteRawBytes();
+        stage = "parse";
         shardsParsing++;
         const retained: NormalizedProvider[] = [];
         const tParse = Date.now();
@@ -548,9 +580,11 @@ export class GeoCoverageManager {
           parseMsTotal += Date.now() - tParse;
           shardsParsing--;
         }
+        stage = "write";
         await enqueueWrite(() => {
           building.ingestShardRecords(item.url, item.kind, res.entry, retained);
         });
+        currentBuildCommitted.add(item.url);
         shardsCommitted++;
         // Success: delete the raw shard immediately (lease released by job).
         await this.ds.cache.deleteEntry(res.entry).catch(() => undefined);
@@ -559,6 +593,8 @@ export class GeoCoverageManager {
         // Failure (download, parse, or DB write): roll back is handled by
         // ingestShardRecords' transaction; the raw file is retained for
         // retry and the shard is NOT marked successful.
+        if (stage === "download") downloadsFailed++;
+        currentBuildFailed.add(item.url);
         shardsFailed++;
         const msg = err instanceof Error ? err.message : String(err);
         errors.push({ url: item.url, error: msg });
@@ -576,6 +612,9 @@ export class GeoCoverageManager {
       try {
         // Lease all of this job's shard paths BEFORE any download starts.
         for (const item of job) {
+          if (this.jobFaults.failLeaseForUrls?.has(item.url)) {
+            throw new Error(`injected lease failure for ${item.url}`);
+          }
           releases.set(item.url, await this.ds.cache.acquireLease(this.ds.cache.filePathForUrl(item.url)));
         }
         for (const item of job) {
@@ -621,7 +660,7 @@ export class GeoCoverageManager {
       this.ds.log(
         `[build monitor] elapsed=${((now - ensureStartedAt) / 1000).toFixed(0)}s ` +
           `downloaded=${(bytesDownloaded / 1_000_000).toFixed(1)}MB window=${windowMBps.toFixed(2)}MB/s cumulative=${cumulativeMBps.toFixed(2)}MB/s ` +
-          `activeDownloads=${dlStats.activeDownloads} maxActiveDownloads=${dlStats.maxActiveDownloads} ` +
+          `activeDownloads=${dlStats.activeDownloads} maxActiveDownloads=${dlStats.buildMaxActiveDownloads} ` +
           `parsing=${shardsParsing} waitingWrite=${shardsWaitingWrite} writerQueue=${writerPending} ` +
           `rawCache=${(rawBytesCurrent / 1048576).toFixed(1)}MB peakRawCache=${(peakRawCacheBytes / 1048576).toFixed(1)}MB ` +
           `rss=${(rss / 1048576).toFixed(0)}MB peakRss=${(peakRssBytes / 1048576).toFixed(0)}MB ` +
@@ -630,7 +669,27 @@ export class GeoCoverageManager {
       );
     }, 30_000);
     try {
-      await Promise.allSettled(jobs.map((job) => runJob(job)));
+      const settled = await Promise.allSettled(jobs.map((job) => runJob(job)));
+      // Inspect every settled result: a job that failed before/during
+      // processing (e.g. lease acquisition) must record each of its
+      // unprocessed shards as failed in THIS build — historical ok rows
+      // inherited from the copied active DB must never mask it.
+      settled.forEach((outcome, jobIdx) => {
+        if (outcome.status !== "rejected") return;
+        const job = jobs[jobIdx] ?? [];
+        const msg = outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason);
+        for (const item of job) {
+          if (currentBuildCommitted.has(item.url) || currentBuildFailed.has(item.url)) continue;
+          currentBuildFailed.add(item.url);
+          shardsFailed++;
+          errors.push({ url: item.url, error: `job failed before processing: ${msg}` });
+          try {
+            building.markShardError(item.url, item.kind, msg);
+          } catch {
+            // Building DB unavailable; the error is still reported above.
+          }
+        }
+      });
     } finally {
       clearInterval(monitorTimer);
       sampleRss();
@@ -653,7 +712,16 @@ export class GeoCoverageManager {
     const processedAfter = building.processedShards();
     const indivOk = requiredIndiv.filter((u) => processedAfter.get(u)?.status === "ok").length;
     const facOk = requiredFac.filter((u) => processedAfter.get(u)?.status === "ok").length;
-    const allOk = indivOk === requiredIndiv.length && facOk === requiredFac.length && errors.length === 0;
+    // Publication gate: every required shard must have succeeded in THIS
+    // build (committed now, or verified unchanged via HEAD). Historical
+    // processed_shards rows copied from the active DB do not count.
+    const currentBuildOkCount = requiredAll.filter(
+      (u) => currentBuildCommitted.has(u) || currentBuildVerifiedUnchanged.has(u),
+    ).length;
+    const allOk =
+      currentBuildOkCount === requiredAll.length &&
+      !requiredAll.some((u) => currentBuildFailed.has(u)) &&
+      errors.length === 0;
     const integrity = building.integrityOk();
 
     const progress: CoverageProgress = {
@@ -684,9 +752,17 @@ export class GeoCoverageManager {
       parseMs: parseMsTotal,
       ingestMs,
       bytesDownloaded,
-      maxActiveDownloads: dlStats.maxActiveDownloads,
-      downloadQueueWaitMs: dlStats.totalQueueWaitMs,
-      downloadNetworkMs: dlStats.totalNetworkMs,
+      maxActiveDownloads: dlStats.buildMaxActiveDownloads,
+      downloadQueueWaitMs: dlStats.totalQueueWaitMs - dlStatsStart.totalQueueWaitMs,
+      downloadNetworkMs: dlStats.totalNetworkMs - dlStatsStart.totalNetworkMs,
+      downloadsSucceeded: shardsDownloaded,
+      downloadsFailed,
+      processLifetime: {
+        queueWaitMs: dlStats.totalQueueWaitMs,
+        networkMs: dlStats.totalNetworkMs,
+        bytesDownloaded: dlStats.totalBytesDownloaded,
+        maxActiveDownloads: dlStats.maxActiveDownloads,
+      },
       sqliteQueueWaitMs: totalWriteWaitMs,
       sqliteTransactionMs: ingestMs,
       maxWriterQueueDepth,
@@ -708,17 +784,17 @@ export class GeoCoverageManager {
       errors,
       files_downloaded: filesDownloaded,
       timings: {
-        downloadMs: dlStats.totalNetworkMs,
+        downloadMs: dlStats.totalNetworkMs - dlStatsStart.totalNetworkMs,
         ingestMs,
         totalMs: Date.now() - ensureStartedAt,
-        queueWaitMs: dlStats.totalQueueWaitMs,
-        networkMs: dlStats.totalNetworkMs,
+        queueWaitMs: dlStats.totalQueueWaitMs - dlStatsStart.totalQueueWaitMs,
+        networkMs: dlStats.totalNetworkMs - dlStatsStart.totalNetworkMs,
         parseMs: parseMsTotal,
         sqliteQueueWaitMs: totalWriteWaitMs,
         sqliteTransactionMs: ingestMs,
         peakRssBytes,
         eventLoopDelayP95Ms,
-        maxActiveDownloads: dlStats.maxActiveDownloads,
+        maxActiveDownloads: dlStats.buildMaxActiveDownloads,
       },
     };
 
@@ -794,6 +870,12 @@ export class GeoCoverageManager {
   private publishFaults: { failMoveToPrevious?: boolean; failPromote?: boolean } = {};
   setPublishFaultInjectionForTest(faults: { failMoveToPrevious?: boolean; failPromote?: boolean }): void {
     this.publishFaults = faults;
+  }
+
+  /** Test-only fault injection: lease acquisition fails for these shard URLs. */
+  private jobFaults: { failLeaseForUrls?: Set<string> } = {};
+  setJobFaultInjectionForTest(faults: { failLeaseForUrls?: Set<string> }): void {
+    this.jobFaults = faults;
   }
 
   /**
@@ -933,6 +1015,8 @@ export class GeoCoverageManager {
         maxWriterQueueDepth: 0,
         peakRssBytes: 0,
         eventLoopDelayP95Ms: 0,
+        downloadsSucceeded: 0,
+        downloadsFailed: 0,
       },
       errors: [{ url: this.ds.config.indexUrl, error: message }],
       files_downloaded: [],
