@@ -130,6 +130,11 @@ CREATE INDEX IF NOT EXISTS idx_geo_addresses_city ON addresses(city);
 CREATE INDEX IF NOT EXISTS idx_geo_addresses_shard ON addresses(shard_url);
 CREATE INDEX IF NOT EXISTS idx_geo_pplans_hios ON provider_plans(plan_id);
 CREATE INDEX IF NOT EXISTS idx_geo_fplans_hios ON facility_plans(plan_id);
+CREATE INDEX IF NOT EXISTS idx_geo_pplans_npi ON provider_plans(npi, record_type, plan_id);
+CREATE INDEX IF NOT EXISTS idx_geo_fplans_npi ON facility_plans(npi, record_type, plan_id);
+CREATE INDEX IF NOT EXISTS idx_geo_addresses_owner ON addresses(owner_kind, npi, record_type);
+CREATE INDEX IF NOT EXISTS idx_geo_providers_shard ON providers(shard_url);
+CREATE INDEX IF NOT EXISTS idx_geo_facilities_shard ON facilities(shard_url);
 CREATE INDEX IF NOT EXISTS idx_geo_candidates_zip ON candidate_zip_codes(zip);
 `;
 
@@ -328,12 +333,18 @@ export class GeoDatabase {
 
   // ---- ingestion ------------------------------------------------------------
 
-  async ingestShard(
+  /**
+   * Synchronously ingest one shard's retained records in a single
+   * transaction. Synchronous by design: the coverage manager's serialized
+   * writer is the only caller, so transactions never overlap on the shared
+   * connection. Rolls back the whole shard on any failure.
+   */
+  ingestShardRecords(
     shardUrl: string,
     kind: ProviderKind,
     entry: Pick<CacheEntry, "checksumSha256" | "etag" | "lastModified" | "downloadedAt">,
-    records: AsyncIterable<NormalizedProvider>,
-  ): Promise<number> {
+    records: readonly NormalizedProvider[],
+  ): number {
     const db = this.requireDb();
     const processedAt = new Date().toISOString();
     const insProvider = db.prepare(
@@ -367,7 +378,7 @@ export class GeoDatabase {
     db.exec("BEGIN IMMEDIATE");
     try {
       this.deleteShardRowsLocked(shardUrl);
-      for await (const p of records) {
+      for (const p of records) {
         const ownerKind = kind === "individual" ? "provider" : "facility";
         if (kind === "individual") {
           insProvider.run(p.npi, p.recordType, p.displayName, p.firstName, p.middleName, p.lastName,

@@ -1,14 +1,15 @@
 /**
  * Geographic coverage manager: decides whether the persistent local
  * geographic database already covers a requested area, and if not, builds
- * or expands it from Ambetter's official shards in small batches.
+ * or expands it from Ambetter's official shards with parallel jobs.
  *
  * Workflow per build/expand/refresh:
  *   index -> select candidate ZIPs (ZIP-centroid dataset + buffer)
- *   -> download shards in batches of <=10 (concurrency capped separately)
- *   -> stream-parse, keep only records with an address in the candidate set
- *   -> insert into building.db (one transaction per shard)
- *   -> delete the raw shard file immediately on success (kept on failure)
+ *   -> partition shards (individual+facility together) into jobs of <=5
+ *   -> run all jobs concurrently; downloads capped by a global semaphore,
+ *      parsing overlaps across jobs, SQLite writes serialized by one writer
+ *   -> per shard: stream-parse, keep candidate-ZIP records, commit one
+ *      transaction, delete the raw shard immediately (kept on failure)
  *   -> verify integrity + all required shards processed
  *   -> publish atomically building.db -> active.db (previous.db retained)
  *
@@ -36,7 +37,23 @@ import {
 import { normalizeHios } from "./manifest.js";
 import { normalizeProvider } from "./normalize.js";
 import { streamJsonArray } from "./parser.js";
-import type { Completeness, FileAccess, FileError, ProviderKind } from "../types/ambetter.js";
+import type {
+  Completeness,
+  FileAccess,
+  FileError,
+  NormalizedProvider,
+  ProviderKind,
+} from "../types/ambetter.js";
+
+/** Fixed number of shards per parallel ingestion job (default). */
+export const SHARDS_PER_JOB = 5;
+
+/** Partition items into jobs of at most `size` shards (manifest order). */
+export function partitionJobs<T>(items: readonly T[], size: number = SHARDS_PER_JOB): T[][] {
+  const jobs: T[][] = [];
+  for (let i = 0; i < items.length; i += size) jobs.push(items.slice(i, i + size));
+  return jobs;
+}
 
 export interface GeoEnsureParams {
   location: LocationInput;
@@ -57,9 +74,24 @@ export interface CoverageProgress {
   facilitiesRetained: number;
   unresolvedAddresses: number;
   rawShardsCached: number;
+  /** Parallel job model (batches/maxBatchSize kept as aliases). */
+  jobsTotal: number;
+  jobsCompleted: number;
+  activeJobs: number;
+  shardsPerJob: number;
+  shardsSelected: number;
+  shardsDownloaded: number;
+  shardsParsing: number;
+  shardsWaitingWrite: number;
+  shardsCommitted: number;
+  shardsFailed: number;
+  rawCacheBytes: number;
+  peakRawCacheBytes: number;
+  downloadMs: number;
+  parseMs: number;
+  ingestMs: number;
   batches: number;
   maxBatchSize: number;
-  shardsDownloaded: number;
   bytesDownloaded: number;
 }
 
@@ -163,7 +195,7 @@ export class GeoCoverageManager {
     if (!(radius > 0) || radius > 500) {
       throw new Error(`radius_miles must be between 0 (exclusive) and 500, got ${String(params.radiusMiles)}`);
     }
-    const batchSize = Math.max(1, this.ds.config.ingestionBatchSize || 10);
+    const shardsPerJob = Math.max(1, this.ds.config.shardsPerJob || SHARDS_PER_JOB);
 
     // --- ZIP dataset + location resolution ---------------------------------
     let dataset: ZipDataset;
@@ -242,7 +274,21 @@ export class GeoCoverageManager {
           rawShardsCached: await this.countRawCached(requiredUrlsFromProcessed(processed)),
           batches: 0,
           maxBatchSize: 0,
+          jobsTotal: 0,
+          jobsCompleted: 0,
+          activeJobs: 0,
+          shardsPerJob: this.ds.config.shardsPerJob,
+          shardsSelected: processed.size,
           shardsDownloaded: 0,
+          shardsParsing: 0,
+          shardsWaitingWrite: 0,
+          shardsCommitted: 0,
+          shardsFailed: 0,
+          rawCacheBytes: 0,
+          peakRawCacheBytes: 0,
+          downloadMs: 0,
+          parseMs: 0,
+          ingestMs: 0,
           bytesDownloaded: 0,
         },
         errors: [],
@@ -356,88 +402,157 @@ export class GeoCoverageManager {
     const requiredSet = new Set(requiredAll);
     const removedUrls = [...processedBefore.keys()].filter((u) => !requiredSet.has(u) && processedBefore.get(u)?.status === "ok");
 
-    // --- batched ingestion ----------------------------------------------------
+    // --- parallel ingestion jobs ------------------------------------------------
+    // Fixed-size jobs (default 5 shards, config.shardsPerJob) partition the
+    // combined individual+facility shard list; ALL jobs run concurrently.
+    // Within a job, shards are handled one at a time: download -> stream-
+    // parse -> serialized SQLite write -> delete raw -> next shard. Global
+    // download concurrency is capped by the downloader semaphore
+    // (maxConcurrentDownloads); SQLite writes are serialized through a
+    // single-writer chain so shard transactions never overlap. Every job
+    // leases its five shard paths BEFORE downloading anything, so LRU
+    // cleanup can never evict a file another job still needs (the raw
+    // cache may temporarily exceed its configured limit while leased).
     const errors: FileError[] = [];
     const filesDownloaded: FileAccess[] = [];
-    let batches = 0;
-    let maxBatchSize = 0;
+    const jobs = partitionJobs(toProcess, shardsPerJob);
+    let jobsCompleted = 0;
+    let activeJobs = 0;
     let shardsDownloaded = 0;
     let bytesDownloaded = 0;
+    let shardsCommitted = 0;
+    let shardsFailed = 0;
+    let shardsParsing = 0;
+    let shardsWaitingWrite = 0;
     let downloadMs = 0;
+    let parseMsTotal = 0;
     let ingestMs = 0;
+    let rawBytesCurrent = 0;
+    let peakRawCacheBytes = 0;
 
-
-    // Retry safety: a shard that failed last time may still sit in the raw
-    // cache within its TTL (e.g. malformed bytes). Force a fresh download
-    // for previously-failed shards so a retry can actually recover.
-    for (const item of toProcess) {
-      if (processedBefore.get(item.url)?.status === "error") {
-        await this.ds.ensureDataFile(item.url, { force: true }).catch(() => undefined);
+    const noteRawBytes = async (): Promise<void> => {
+      try {
+        const entries = await this.ds.cache.listEntries();
+        const required = new Set(requiredAll);
+        rawBytesCurrent = entries
+          .filter((e) => required.has(e.url))
+          .reduce((sum, e) => sum + e.sizeBytes, 0);
+        peakRawCacheBytes = Math.max(peakRawCacheBytes, rawBytesCurrent);
+      } catch {
+        // Progress accounting only; never fail ingestion for it.
       }
-    }
+    };
 
-    for (const g of groups) {
-      const mine = toProcess.filter((t) => t.kind === g.kind);
-      for (let i = 0; i < mine.length; i += batchSize) {
-        const batch = mine.slice(i, i + batchSize);
-        batches++;
-        maxBatchSize = Math.max(maxBatchSize, batch.length);
-        // Downloads within the batch run at the configured concurrency;
-        // processing itself is sequential per shard (bounded disk/mem).
-        const tDownload = Date.now();
-        const settled = await this.ds.downloader.ensureManySettled(
-          batch.map((b) => b.url),
-          { ttlSeconds: this.ds.config.dataTtlSeconds, force: !!params.force },
-        );
-        downloadMs += Date.now() - tDownload;
-        for (let j = 0; j < batch.length; j++) {
-          const item = batch[j] as { url: string; kind: ProviderKind };
-          const s = settled[j]!;
-          if (s.error || !s.result) {
-            const msg = s.error ?? "download failed";
-            errors.push({ url: item.url, error: msg });
-            building.markShardError(item.url, item.kind, msg);
-            continue;
+    // Serialized SQLite writer (single chain): one shard transaction at a
+    // time on the shared building connection. A job awaits its write before
+    // parsing the next shard, bounding buffered records to one shard/job.
+    let writeChain: Promise<void> = Promise.resolve();
+    const enqueueWrite = (fn: () => void): Promise<void> => {
+      shardsWaitingWrite++;
+      const run = writeChain.then(() => {
+        const t = Date.now();
+        fn();
+        ingestMs += Date.now() - t;
+      });
+      writeChain = run.then(
+        () => undefined,
+        () => undefined,
+      );
+      return run.finally(() => {
+        shardsWaitingWrite--;
+      });
+    };
+
+    const processOneShard = async (item: { url: string; kind: ProviderKind }): Promise<void> => {
+      try {
+        const tDl = Date.now();
+        const res = await this.ds.ensureDataFile(item.url, {
+          // Previously-failed shards may sit in the raw cache within TTL
+          // (e.g. malformed bytes); force a fresh download so retry works.
+          force: !!params.force || processedBefore.get(item.url)?.status === "error",
+        });
+        downloadMs += Date.now() - tDl;
+        shardsDownloaded++;
+        bytesDownloaded += res.bytesDownloaded;
+        filesDownloaded.push({
+          url: item.url,
+          cache: res.source,
+          bytesDownloaded: res.bytesDownloaded,
+          downloadedAt: res.entry.downloadedAt,
+          sizeBytes: res.entry.sizeBytes,
+        });
+        await noteRawBytes();
+        shardsParsing++;
+        const retained: NormalizedProvider[] = [];
+        const tParse = Date.now();
+        try {
+          for await (const raw of streamJsonArray(res.entry.filePath)) {
+            const prov = normalizeProvider(raw, item.kind);
+            if (!prov) continue;
+            const inArea = prov.addresses.some((a) => a.zip && retainZips.has(a.zip.slice(0, 5)));
+            if (inArea) retained.push(prov);
           }
-          const res = s.result;
-          shardsDownloaded++;
-          bytesDownloaded += res.bytesDownloaded;
-          filesDownloaded.push({
-            url: item.url,
-            cache: res.source,
-            bytesDownloaded: res.bytesDownloaded,
-            downloadedAt: res.entry.downloadedAt,
-            sizeBytes: res.entry.sizeBytes,
-          });
-          const release = await this.ds.cache.acquireLease(res.entry.filePath);
+        } finally {
+          parseMsTotal += Date.now() - tParse;
+          shardsParsing--;
+        }
+        await enqueueWrite(() => {
+          building.ingestShardRecords(item.url, item.kind, res.entry, retained);
+        });
+        shardsCommitted++;
+        // Success: delete the raw shard immediately (lease released by job).
+        await this.ds.cache.deleteEntry(res.entry).catch(() => undefined);
+        await noteRawBytes();
+      } catch (err) {
+        // Failure (download, parse, or DB write): roll back is handled by
+        // ingestShardRecords' transaction; the raw file is retained for
+        // retry and the shard is NOT marked successful.
+        shardsFailed++;
+        const msg = err instanceof Error ? err.message : String(err);
+        errors.push({ url: item.url, error: msg });
+        try {
+          building.markShardError(item.url, item.kind, msg);
+        } catch {
+          // Error recording must never break other jobs.
+        }
+      }
+    };
+
+    const runJob = async (job: Array<{ url: string; kind: ProviderKind }>): Promise<void> => {
+      activeJobs++;
+      const releases = new Map<string, () => void>();
+      try {
+        // Lease all of this job's shard paths BEFORE any download starts.
+        for (const item of job) {
+          releases.set(item.url, await this.ds.cache.acquireLease(this.ds.cache.filePathForUrl(item.url)));
+        }
+        for (const item of job) {
           try {
-            const gen = (async function* (): AsyncGenerator<import("../types/ambetter.js").NormalizedProvider> {
-              for await (const raw of streamJsonArray(res.entry.filePath)) {
-                const prov = normalizeProvider(raw, item.kind);
-                if (!prov) continue;
-                const inArea = prov.addresses.some((a) => a.zip && retainZips.has(a.zip.slice(0, 5)));
-                if (inArea) yield prov;
-              }
-            })();
-            const tIngest = Date.now();
-            await building.ingestShard(item.url, item.kind, res.entry, gen);
-            ingestMs += Date.now() - tIngest;
-            await this.ds.cache.deleteEntry(res.entry).catch(() => undefined);
-          } catch (err) {
-            const msg = err instanceof Error ? err.message : String(err);
-            errors.push({ url: item.url, error: msg });
-            building.markShardError(item.url, item.kind, msg);
+            await processOneShard(item);
           } finally {
-            release();
+            const release = releases.get(item.url);
+            if (release) {
+              release();
+              releases.delete(item.url);
+            }
           }
         }
-        this.ds.log(
-          `Ambetter local database ${mode}: ${center.label} ${radius}mi — ` +
-            `${g.kind} shards in batch ${Math.floor(i / batchSize) + 1} done ` +
-            `(${Math.min(i + batch.length, mine.length)}/${mine.length} this run, ${unchangedSkipped} unchanged skipped)`,
-        );
+      } finally {
+        for (const release of releases.values()) release();
+        releases.clear();
+        activeJobs--;
+        jobsCompleted++;
       }
-    }
+    };
+
+    await Promise.allSettled(jobs.map((job) => runJob(job)));
+    await noteRawBytes();
+    this.ds.log(
+      `Ambetter local database ${mode}: ${center.label} ${radius}mi — ` +
+        `${jobs.length} parallel jobs (${this.ds.config.shardsPerJob} shards/job), ` +
+        `${shardsCommitted} committed, ${shardsFailed} failed, ${unchangedSkipped} unchanged skipped, ` +
+        `peak raw cache ${(peakRawCacheBytes / 1048576).toFixed(1)} MB`,
+    );
 
     // Reconcile removed shards inside the building generation.
     if (removedUrls.length > 0) building.removeShards(removedUrls);
@@ -459,9 +574,23 @@ export class GeoCoverageManager {
       facilitiesRetained: buildingCounts.facilities,
       unresolvedAddresses: buildingCounts.unresolvedAddresses,
       rawShardsCached: await this.countRawCached(requiredAll),
-      batches,
-      maxBatchSize,
+      batches: jobs.length,
+      maxBatchSize: jobs.reduce((m, j) => Math.max(m, j.length), 0),
+      jobsTotal: jobs.length,
+      jobsCompleted,
+      activeJobs: 0,
+      shardsPerJob: this.ds.config.shardsPerJob,
+      shardsSelected: toProcess.length + unchangedSkipped,
       shardsDownloaded,
+      shardsParsing: 0,
+      shardsWaitingWrite: 0,
+      shardsCommitted,
+      shardsFailed,
+      rawCacheBytes: rawBytesCurrent,
+      peakRawCacheBytes,
+      downloadMs,
+      parseMs: parseMsTotal,
+      ingestMs,
       bytesDownloaded,
     };
 
@@ -668,7 +797,21 @@ export class GeoCoverageManager {
         rawShardsCached: 0,
         batches: 0,
         maxBatchSize: 0,
+        jobsTotal: 0,
+        jobsCompleted: 0,
+        activeJobs: 0,
+        shardsPerJob: this.ds.config.shardsPerJob,
+        shardsSelected: 0,
         shardsDownloaded: 0,
+        shardsParsing: 0,
+        shardsWaitingWrite: 0,
+        shardsCommitted: 0,
+        shardsFailed: 0,
+        rawCacheBytes: 0,
+        peakRawCacheBytes: 0,
+        downloadMs: 0,
+        parseMs: 0,
+        ingestMs: 0,
         bytesDownloaded: 0,
       },
       errors: [{ url: this.ds.config.indexUrl, error: message }],

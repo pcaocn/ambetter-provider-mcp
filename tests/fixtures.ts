@@ -164,7 +164,7 @@ export function makeMockFetch(opts: MockOptions = {}): MockUpstream {
 
 export async function makeDataSource(
   fetchFn: typeof fetch,
-  opts: { zipDataset?: ZipDataset; nowFn?: () => number } = {},
+  opts: { zipDataset?: ZipDataset; nowFn?: () => number; maxCacheBytes?: number; maxConcurrentDownloads?: number } = {},
 ): Promise<AmbetterDataSource> {
   const root = await mkdtemp(path.join(os.tmpdir(), "ambetter-test-"));
   const config: AmbetterConfig = {
@@ -172,10 +172,11 @@ export async function makeDataSource(
     indexUrl: INDEX_URL,
     indexTtlSeconds: 3600,
     dataTtlSeconds: 3600,
-    maxConcurrentDownloads: 2,
+    maxConcurrentDownloads: opts.maxConcurrentDownloads ?? 2,
     requestTimeoutMs: 5000,
     freshnessDays: 7,
-    ingestionBatchSize: 10,
+    shardsPerJob: 5,
+    ...(opts.maxCacheBytes !== undefined ? { maxCacheBytes: opts.maxCacheBytes } : {}),
   };
   const ds = new AmbetterDataSource(config, {
     fetchFn,

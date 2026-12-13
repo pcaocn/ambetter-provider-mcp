@@ -11,6 +11,16 @@ import { selectShards } from "./file-selector.js";
 import type { LocationInput } from "./geo-zip.js";
 import type { FileAccess, FileError } from "../types/ambetter.js";
 
+/** Runtime diagnostics: actual Node + bundled SQLite versions in use. */
+export function runtimeInfo(): Record<string, string | null> {
+  return {
+    node: process.version,
+    sqlite: process.versions.sqlite ?? null,
+    platform: process.platform,
+    arch: process.arch,
+  };
+}
+
 export interface RefreshParams {
   category?: "providers" | "facilities" | "plans" | "formulary" | "all";
   state?: string | null;
@@ -47,6 +57,7 @@ export async function refreshData(
       notes: coverage.message ? [coverage.message] : [],
       cache_dir: ds.config.cacheDir,
       data_dir: ds.config.dataDir,
+      runtime: runtimeInfo(),
     };
   }
   const category = params.category ?? "all";
@@ -141,6 +152,7 @@ export async function refreshData(
     notes,
     cache_dir: ds.config.cacheDir,
     data_dir: ds.config.dataDir,
+    runtime: runtimeInfo(),
     geographic_database: await geographicStatus(ds),
   };
 }

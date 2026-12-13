@@ -8,6 +8,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 
+import { PACKAGE_VERSION } from "../config.js";
 import type { CacheEntry, FileCache } from "./cache.js";
 import type { CacheSource } from "../types/ambetter.js";
 
@@ -48,6 +49,11 @@ export class Downloader {
   private readonly opts: Required<Omit<DownloaderOptions, "maxCacheBytes" | "logger">> &
     Pick<DownloaderOptions, "maxCacheBytes" | "logger">;
   private inflight = new Map<string, Promise<EnsureResult>>();
+  /** Global download slots: at most maxConcurrentDownloads network fetches
+   * run at once, no matter how many ingestion jobs are active. Cache hits
+   * never consume a slot. */
+  private activeDownloads = 0;
+  private downloadWaiters: Array<() => void> = [];
 
   constructor(cache: FileCache, opts: DownloaderOptions) {
     this.cache = cache;
@@ -68,6 +74,21 @@ export class Downloader {
 
   private log(message: string): void {
     this.opts.logger?.(message);
+  }
+
+  private async acquireDownloadSlot(): Promise<void> {
+    if (this.activeDownloads < this.opts.maxConcurrentDownloads) {
+      this.activeDownloads++;
+      return;
+    }
+    // Slot transfers directly to the woken waiter (count unchanged).
+    await new Promise<void>((resolve) => this.downloadWaiters.push(resolve));
+  }
+
+  private releaseDownloadSlot(): void {
+    const next = this.downloadWaiters.shift();
+    if (next) next();
+    else this.activeDownloads = Math.max(0, this.activeDownloads - 1);
   }
 
   /**
@@ -161,12 +182,20 @@ export class Downloader {
       }
     }
     const stale = opts.force ? null : await this.cache.readEntry(url);
-    const headers: Record<string, string> = { "user-agent": "ambetter-provider-mcp/1.0.0 (local directory cache)" };
+    const headers: Record<string, string> = { "user-agent": `ambetter-provider-mcp/${PACKAGE_VERSION} (local directory cache)` };
     if (stale?.etag) headers["if-none-match"] = stale.etag;
     if (stale?.lastModified) headers["if-modified-since"] = stale.lastModified;
 
     const started = Date.now();
-    const { response, controller, resetTimer, clearTimer } = await this.beginFetch(url, headers);
+    await this.acquireDownloadSlot();
+    let fetched: Awaited<ReturnType<Downloader["beginFetch"]>>;
+    try {
+      fetched = await this.beginFetch(url, headers);
+    } catch (err) {
+      this.releaseDownloadSlot();
+      throw err;
+    }
+    const { response, controller, resetTimer, clearTimer } = fetched;
     try {
       if (response.status === 304 && stale) {
         clearTimer();
@@ -236,6 +265,7 @@ export class Downloader {
     } finally {
       clearTimer();
       controller.abort();
+      this.releaseDownloadSlot();
     }
   }
 

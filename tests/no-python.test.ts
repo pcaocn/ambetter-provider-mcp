@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const SKIP_DIRS = new Set(["node_modules", "dist", ".git", "__pycache__"]);
+const SKIP_DIRS = new Set(["node_modules", "dist", ".git", "__pycache__", "data"]);
 
 async function walk(dir: string): Promise<string[]> {
   const out: string[] = [];
@@ -23,7 +23,9 @@ describe("TypeScript-only project (spec test 14)", () => {
     const files = await walk(repoRoot);
     const pyFiles = files.filter((f) => f.endsWith(".py"));
     expect(pyFiles).toEqual([]);
-    const srcFiles = files.filter((f) => f.includes(`${path.sep}src${path.sep}`));
+    const srcFiles = files.filter(
+      (f) => f.includes(`${path.sep}src${path.sep}`) && path.basename(f) !== ".DS_Store",
+    );
     expect(srcFiles.length).toBeGreaterThan(0);
     expect(srcFiles.every((f) => f.endsWith(".ts"))).toBe(true);
   });

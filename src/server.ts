@@ -48,6 +48,7 @@ export async function startServer(): Promise<void> {
   const server = createAmbetterServer(ds);
   await server.connect(new StdioServerTransport());
   console.error(
-    `[ambetter-mcp] listening on stdio; data=${config.dataDir}; cache=${config.cacheDir}; index=${config.indexUrl} (fetched lazily on first use)`,
+    `[ambetter-mcp] listening on stdio; node=${process.version} sqlite=${process.versions.sqlite ?? "n/a"}; ` +
+      `data=${config.dataDir}; cache=${config.cacheDir}; index=${config.indexUrl} (fetched lazily on first use)`,
   );
 }

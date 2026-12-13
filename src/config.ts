@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const PACKAGE_VERSION = "1.0.0";
+export const PACKAGE_VERSION = "1.1.0";
 
 export const TARGET_MEMBER_PLAN_CODE = "87226TX0060015-06";
 export const TARGET_HIOS_PLAN_ID = "87226TX0060015";
@@ -90,8 +90,8 @@ export interface AmbetterConfig extends DataDirs {
   maxCacheBytes?: number;
   /** Geographic database freshness window in days (default 7). */
   freshnessDays: number;
-  /** Shards processed per ingestion batch (default 10). */
-  ingestionBatchSize: number;
+  /** Shards per parallel ingestion job (default 5; job count = ceil(shards / shardsPerJob)). */
+  shardsPerJob: number;
 }
 
 function parsePositiveInt(env: NodeJS.ProcessEnv, name: string, fallback: number): number {
@@ -127,7 +127,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AmbetterConfig
     maxConcurrentDownloads: parsePositiveInt(env, "AMBETTER_MAX_CONCURRENT_DOWNLOADS", 2),
     requestTimeoutMs: parsePositiveInt(env, "AMBETTER_REQUEST_TIMEOUT_MS", 60_000),
     freshnessDays: parsePositiveInt(env, "AMBETTER_FRESHNESS_DAYS", DEFAULT_FRESHNESS_DAYS),
-    ingestionBatchSize: parsePositiveInt(env, "AMBETTER_INGESTION_BATCH_SIZE", 10),
+    shardsPerJob: parsePositiveInt(env, "AMBETTER_SHARDS_PER_JOB", 5),
   };
   const maxCacheRaw = env.AMBETTER_MAX_CACHE_BYTES?.trim();
   if (maxCacheRaw === "0") {

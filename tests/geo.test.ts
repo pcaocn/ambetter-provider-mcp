@@ -176,16 +176,18 @@ describe("geographic database build (spec tests 1-5)", () => {
     expect(allen.distance.distance_miles).toBeLessThan(5);
   });
 
-  it("processes shards in batches of at most 10", async () => {
+  it("schedules provider+facility shards together into parallel jobs of at most 5", async () => {
     const indiv = Array.from({ length: 12 }, () => [allenCardio()]);
     const fac = Array.from({ length: 12 }, () => [cvsAllen()]);
     const mock = makeMockFetch({ individualShards: indiv, facilityShards: fac });
     const ds = await makeDataSource(mock.fetchFn, { zipDataset: new ZipDataset(ROWS) });
     const res = await ds.geo.ensure({ location: "Allen, TX", radiusMiles: 30 });
     expect(res.completeness.status).toBe("complete");
-    expect(res.progress.maxBatchSize).toBeLessThanOrEqual(10);
-    expect(res.progress.batches).toBe(4); // ceil(12/10) per kind x2
-    expect(res.progress.providersRetained).toBe(1); // deduped by NPI
+    expect(res.progress.maxBatchSize).toBeLessThanOrEqual(5);
+    expect(res.progress.jobsTotal).toBe(5); // ceil(24/5), kinds scheduled together
+    expect(res.progress.batches).toBe(5);
+    expect(res.progress.jobsCompleted).toBe(5);
+    expect(res.progress.providersRetained).toBe(1); // deduped by NPI across parallel jobs
   });
 
   it("failed shard processing keeps the raw file, stays partial, and resumes on retry", async () => {

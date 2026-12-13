@@ -44,9 +44,16 @@ Default target plan: Ambetter from Superior HealthPlan (Texas),
 
 ## Requirements
 
-- [Node.js](https://nodejs.org) **22.13 or newer** (required: the SQLite
-  databases use Node's built-in `node:sqlite`, stable without experimental
-  flags from 22.13)
+- [Node.js](https://nodejs.org) **26.15.0 or newer** (latest stable LTS;
+  required: the SQLite databases use Node's built-in `node:sqlite`)
+
+Using [nvm](https://github.com/nvm-sh/nvm)? Run `nvm use` in the repo —
+`.nvmrc` pins 26.15.0. Note the Node your terminal uses may differ from the
+one Kilo Code launches (GUI apps often get a shorter PATH): if searches fail
+with a version error, point Kilo's `command` at an absolute Node path
+(`which -a node` lists candidates). You can verify what the server actually
+runs by calling `refresh_data` — the response includes the live
+`runtime.node` and `runtime.sqlite` versions.
 - Git
 
 ## Install
@@ -99,7 +106,8 @@ in the MCP `command` environment, but defaults are fine for most users:
 | `AMBETTER_DATA_TTL_SECONDS` | `86400` | How long (seconds) cached downloads are reused |
 | `AMBETTER_MAX_CACHE_BYTES` | `2147483648` (2 GiB) | Maximum total size of downloaded files kept; least-recently-used files are evicted beyond it (never files in use). Set `0` for no limit |
 | `AMBETTER_FRESHNESS_DAYS` | `7` | How long (days) a built local area database is trusted before refresh |
-| `AMBETTER_MAX_CONCURRENT_DOWNLOADS` | `2` | Parallel downloads while building |
+| `AMBETTER_MAX_CONCURRENT_DOWNLOADS` | `2` | Global cap on simultaneous shard downloads across all jobs |
+| `AMBETTER_SHARDS_PER_JOB` | `5` | Shards per parallel ingestion job (job count = ceil(shards ÷ this)) |
 
 All data lives **inside this project** in a `data/` folder (download cache,
 databases) — nothing is written to your home directory or temp folder, no
@@ -114,9 +122,13 @@ When you ask about a place ("cardiologists in Allen, TX"), the server:
    boundaries, and results say so).
 2. Checks the persistent local SQLite database: if coverage is complete and
    under 7 days old, it answers instantly.
-3. Otherwise it builds/expands coverage by downloading Ambetter's shards in
-   small batches, keeping only records in the candidate ZIPs, then deleting
-   each raw shard. A failed build never touches the working database.
+3. Otherwise it builds/expands coverage with parallel jobs of 5 shards each
+   (the job count scales with the number of shards — 128 shards = 26 jobs run
+   concurrently): jobs download and parse in parallel, one serialized writer
+   commits each shard to SQLite, and each raw shard is deleted immediately
+   after its transaction commits. Leased in-flight files may briefly push
+   the download cache over its size limit; they're protected from eviction
+   until processed. A failed build never touches the working database.
 4. Later questions reuse the database until it ages out or you ask about a
    wider/new area, which expands coverage incrementally.
 
