@@ -163,6 +163,7 @@ export async function makeDataSource(fetchFn: typeof fetch): Promise<AmbetterDat
   const config: AmbetterConfig = {
     indexUrl: INDEX_URL,
     cacheDir,
+    indexDbPath: path.join(cacheDir, "index", "providers.sqlite"),
     indexTtlSeconds: 3600,
     dataTtlSeconds: 3600,
     maxConcurrentDownloads: 2,

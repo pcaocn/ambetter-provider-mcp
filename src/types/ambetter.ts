@@ -79,6 +79,18 @@ export interface FileAccess {
   bytesDownloaded: number;
   downloadedAt: string;
   sizeBytes: number;
+  /** SQLite index state for this shard: reused, freshly built, or failed (streamed fallback). */
+  index?: "hit" | "built" | "failed";
+}
+
+export interface PerformanceStats {
+  totalMs: number;
+  downloadMs: number;
+  parseMs: number;
+  indexBuildMs: number;
+  indexQueryMs: number;
+  shardsFromIndex: number;
+  shardsParsed: number;
 }
 
 export interface FileError {

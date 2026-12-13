@@ -43,7 +43,9 @@ Default target plan: Ambetter from Superior HealthPlan (Texas),
 
 ## Requirements
 
-- [Node.js](https://nodejs.org) 20 or newer
+- [Node.js](https://nodejs.org) 22.5 or newer (the built-in SQLite search
+  index needs it; on Node 20 the server still runs but searches scan files
+  directly and are slower)
 - Git
 
 ## Install
@@ -95,10 +97,27 @@ in the MCP `command` environment, but defaults are fine for most users:
 |---|---|---|
 | `AMBETTER_CACHE_DIR` | system temp dir `/ambetter-mcp` | Where downloaded files are cached |
 | `AMBETTER_DATA_TTL_SECONDS` | `86400` | How long (seconds) cached files are reused |
-| `AMBETTER_MAX_CACHE_BYTES` | unset | Maximum total cache size; oldest files are evicted beyond it |
+| `AMBETTER_MAX_CACHE_BYTES` | `2147483648` (2 GiB) | Maximum total size of downloaded files kept; least-recently-used files are evicted beyond it. Set `0` for no limit |
+| `AMBETTER_INDEX_DB_PATH` | `<cache dir>/index/providers.sqlite` | Local search index database |
 
 To clear the cache manually, delete the `ambetter-mcp` folder inside your
 system temp directory.
+
+### How caching works
+
+Two layers, both temporary and auto-managed:
+
+1. **Downloaded files** are kept in the temp cache above (2 GiB limit by
+   default; files in use by a running search are never evicted).
+2. **A local search index** (SQLite) stores the parsed providers from each
+   downloaded file, keyed by that file's checksum. The first search over a
+   file builds its index entries (slower); repeat searches answer from the
+   index in milliseconds until the file changes upstream, when it's rebuilt.
+   Index entries for evicted files are pruned automatically.
+
+Note: if your existing cache is larger than 2 GiB, the oldest files are
+evicted on the next cleanup after upgrading; set
+`AMBETTER_MAX_CACHE_BYTES=0` before first run to keep everything.
 
 ## Updating
 

@@ -10,6 +10,7 @@
 import type { AmbetterConfig } from "../config.js";
 import { FileCache } from "./cache.js";
 import { Downloader, type EnsureResult } from "./downloader.js";
+import { ProviderIndex } from "./index-db.js";
 import { IndexClient, type ManifestResult } from "./index-client.js";
 
 export interface DataSourceOptions {
@@ -22,6 +23,9 @@ export class AmbetterDataSource {
   readonly cache: FileCache;
   readonly downloader: Downloader;
   readonly indexClient: IndexClient;
+  /** SQLite normalized index (second-level parsed-data cache). */
+  readonly providerIndex: ProviderIndex;
+  private activeOps = 0;
 
   constructor(config: AmbetterConfig, opts: DataSourceOptions = {}) {
     this.config = config;
@@ -35,11 +39,30 @@ export class AmbetterDataSource {
       fetchFn: opts.fetchFn ?? globalThis.fetch,
     });
     this.indexClient = new IndexClient(config, this.downloader);
+    this.providerIndex = new ProviderIndex(config.indexDbPath, logger);
   }
 
-  /** Prepare cache directories and sweep stale partial downloads. No network. */
+  /** Prepare cache directories, open the SQLite index, sweep stale partials. No network. */
   async init(): Promise<void> {
     await this.cache.init();
+    await this.providerIndex.open();
+  }
+
+  close(): void {
+    this.providerIndex.close();
+  }
+
+  /** Track in-flight search operations so cleanup never prunes under them. */
+  beginOperation(): void {
+    this.activeOps++;
+  }
+
+  endOperation(): void {
+    this.activeOps = Math.max(0, this.activeOps - 1);
+  }
+
+  get operationsActive(): number {
+    return this.activeOps;
   }
 
   async getManifest(opts: { force?: boolean } = {}): Promise<ManifestResult> {
@@ -59,5 +82,16 @@ export class AmbetterDataSource {
       maxBytes: this.config.maxCacheBytes,
       busyPaths: this.downloader.inflightPaths(),
     });
+    // Prune SQLite rows for shards evicted/expired from the raw cache.
+    // Never while a search operation is active: another in-flight search
+    // may be querying those rows right now.
+    if (this.providerIndex.enabled && this.activeOps === 0) {
+      try {
+        const valid = new Set((await this.cache.listEntries()).map((e) => e.url));
+        this.providerIndex.prune(valid);
+      } catch {
+        // Index pruning is best-effort; stale rows are replaced on rebuild.
+      }
+    }
   }
 }

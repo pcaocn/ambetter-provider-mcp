@@ -23,6 +23,7 @@ import {
   type FileError,
   type Freshness,
   type NormalizedProvider,
+  type PerformanceStats,
   type PlanParticipation,
   type ProviderKind,
 } from "../types/ambetter.js";
@@ -92,6 +93,18 @@ export function validateSearchParams(params: SearchParams): Required<Pick<Search
 interface Participation {
   status: string;
   basis_plan_hios: string | null;
+  /** True when the record's bare HIOS plan_id matches the requested HIOS ID. */
+  hios_plan_id_match: boolean;
+  /** Member-facing code exactly as requested (e.g. "87226TX0060015-06"), or null. */
+  requested_member_variant: string | null;
+  /** Variant suffix as requested (e.g. "06"), or null when none was given. */
+  requested_variant_suffix: string | null;
+  /**
+   * Always false: the source stores bare HIOS IDs only, so an exact
+   * member-variant match can never be verified from this data.
+   */
+  exact_member_variant_verified: false;
+  variant_note: string;
   network_tier?: string | null;
   years?: number[];
   note: string;
@@ -101,11 +114,24 @@ export function participationAssessment(
   plans: PlanParticipation[],
   requestedHios: string | null,
   year: number | null | undefined,
+  requestedPlanRaw?: string | null,
 ): Participation {
+  const requestedMemberVariant = requestedPlanRaw?.trim() ? requestedPlanRaw.trim() : null;
+  const suffixMatch = requestedMemberVariant ? /-(\d+)$/.exec(requestedMemberVariant) : null;
+  const variantFields = {
+    requested_member_variant: requestedMemberVariant,
+    requested_variant_suffix: suffixMatch ? (suffixMatch[1] as string) : null,
+    exact_member_variant_verified: false as const,
+    variant_note:
+      "The provider source stores bare HIOS plan IDs only; the member-facing variant suffix " +
+      "is stripped for matching and the exact variant cannot be verified from this source.",
+  };
   if (!requestedHios) {
     return {
       status: "not_evaluated",
       basis_plan_hios: null,
+      hios_plan_id_match: false,
+      ...variantFields,
       note: "No plan was requested; provider_plans in the record are listed verbatim.",
     };
   }
@@ -113,6 +139,8 @@ export function participationAssessment(
     return {
       status: "unknown",
       basis_plan_hios: requestedHios,
+      hios_plan_id_match: false,
+      ...variantFields,
       note: "No plan participation rows are stored for this record.",
     };
   }
@@ -121,15 +149,19 @@ export function participationAssessment(
       return {
         status: "listed_for_plan",
         basis_plan_hios: requestedHios,
+        hios_plan_id_match: true,
+        ...variantFields,
         network_tier: p.networkTier,
         years: p.years,
-        note: "Source record lists this HIOS plan_id (and year, if requested).",
+        note: "Source record lists this HIOS plan_id (and year, if requested). Bare-HIOS match only; exact member variant not verified.",
       };
     }
   }
   return {
     status: "not_listed_for_plan",
     basis_plan_hios: requestedHios,
+    hios_plan_id_match: false,
+    ...variantFields,
     note: "Source record was checked and its plans[] inspected, but this HIOS plan_id/year is absent. Verified negative within the checked files only.",
   };
 }
@@ -169,6 +201,17 @@ function computeDistance(provider: NormalizedProvider, params: SearchParams): Di
       params.radiusMiles !== undefined && params.radiusMiles !== null
         ? distMiles <= params.radiusMiles
         : null;
+  } else if (params.radiusMiles !== undefined && params.radiusMiles !== null) {
+    // No reference coordinates (near_lat/near_lon absent): ZIP proximity is
+    // the only available signal — use it even if this provider record
+    // happens to carry coordinates. Mileage is never fabricated.
+    info.within_radius = zipTierWithinRadius(best, params.radiusMiles);
+    info.note =
+      coords.length > 0
+        ? "Reference coordinates were not supplied (near_lat/near_lon), so radius filtering uses ZIP proximity " +
+          "(exact ZIP, or same ZIP3 for radius >= 25 mi) and distance_miles stays null."
+        : "Source contains no latitude/longitude, so radius filtering uses ZIP proximity " +
+          "(exact ZIP, or same ZIP3 for radius >= 25 mi) and distance_miles stays null.";
   } else if (coords.length > 0) {
     info.within_radius = null;
     info.note =
@@ -265,53 +308,147 @@ interface ScannedRecord {
 interface ScanState {
   filesChecked: FileAccess[];
   errors: FileError[];
+  indexErrors: FileError[];
   recordsSeen: number;
   recordsSkippedNoNpi: number;
   shardsOk: number;
+  downloadMs: number;
+  parseMs: number;
+  indexBuildMs: number;
+  indexQueryMs: number;
+  shardsFromIndex: number;
+  shardsParsed: number;
 }
 
+/**
+ * Scan the selected shards. For each shard the raw file is ensured in the
+ * temporary cache, then either:
+ * - reused from the SQLite index when its checksum matches the indexed
+ *   checksum (queryShard runs SQL — no re-parsing), or
+ * - streamed once to (re)build the index, then queried the same way, or
+ * - streamed directly (legacy fallback) if the index is unavailable/fails.
+ * `queryShard` returns candidate records for the shard (already filtered
+ * by SQL on the index path; unfiltered on the fallback path — callers
+ * re-apply their in-memory filters either way).
+ */
 async function scanSelection(
   ds: AmbetterDataSource,
   selection: ShardSelection,
   forceDownload: boolean,
+  queryShard: (url: string) => NormalizedProvider[],
   onRecord: (rec: ScannedRecord) => void,
 ): Promise<ScanState> {
   const state: ScanState = {
     filesChecked: [],
     errors: [],
+    indexErrors: [],
     recordsSeen: 0,
     recordsSkippedNoNpi: 0,
     shardsOk: 0,
+    downloadMs: 0,
+    parseMs: 0,
+    indexBuildMs: 0,
+    indexQueryMs: 0,
+    shardsFromIndex: 0,
+    shardsParsed: 0,
   };
   for (const url of selection.selected) {
+    const tEnsure = Date.now();
     let res;
     try {
       res = await ds.ensureDataFile(url, { force: forceDownload });
     } catch (err) {
+      state.downloadMs += Date.now() - tEnsure;
       state.errors.push({ url, error: err instanceof Error ? err.message : String(err) });
       continue;
     }
-    state.filesChecked.push({
+    state.downloadMs += Date.now() - tEnsure;
+    const access: FileAccess = {
       url,
       cache: res.source,
       bytesDownloaded: res.bytesDownloaded,
       downloadedAt: res.entry.downloadedAt,
       sizeBytes: res.entry.sizeBytes,
-    });
+    };
     const release = await ds.cache.acquireLease(res.entry.filePath);
     let shardOk = true;
     try {
-      for await (const raw of streamJsonArray(res.entry.filePath)) {
-        state.recordsSeen++;
-        const provider = normalizeProvider(raw, selection.kind);
-        if (!provider) {
-          state.recordsSkippedNoNpi++;
-          continue;
+      let candidates: NormalizedProvider[] | null = null;
+      let indexState: "hit" | "built" | "failed" | undefined;
+      if (ds.providerIndex.enabled) {
+        try {
+          if (ds.providerIndex.isIndexed(url, res.entry.checksumSha256)) {
+            const row = ds.providerIndex.getShard(url) as NonNullable<ReturnType<typeof ds.providerIndex.getShard>>;
+            state.recordsSeen += row.recordCount;
+            state.recordsSkippedNoNpi += row.skippedNoNpi;
+            const tq = Date.now();
+            candidates = queryShard(url);
+            state.indexQueryMs += Date.now() - tq;
+            indexState = "hit";
+            state.shardsFromIndex++;
+          } else {
+            let skipped = 0;
+            const tBuild = Date.now();
+            const tParse = Date.now();
+            let parseMsShard = 0;
+            const gen = (async function* (): AsyncGenerator<NormalizedProvider> {
+              for await (const raw of streamJsonArray(res.entry.filePath)) {
+                state.recordsSeen++;
+                const prov = normalizeProvider(raw, selection.kind);
+                if (!prov) {
+                  skipped++;
+                  state.recordsSkippedNoNpi++;
+                  continue;
+                }
+                yield prov;
+              }
+              parseMsShard = Date.now() - tParse;
+            })();
+            await ds.providerIndex.buildShard(url, res.entry, gen, () => skipped);
+            state.parseMs += parseMsShard;
+            state.indexBuildMs += Date.now() - tBuild;
+            state.shardsParsed++;
+            const tq = Date.now();
+            candidates = queryShard(url);
+            state.indexQueryMs += Date.now() - tq;
+            indexState = "built";
+          }
+        } catch (indexErr) {
+          indexState = "failed";
+          state.indexErrors.push({
+            url,
+            error: indexErr instanceof Error ? indexErr.message : String(indexErr),
+          });
+          candidates = null;
         }
+      }
+      if (candidates === null) {
+        // Legacy streaming fallback (index disabled or failed for this shard).
+        const collected: NormalizedProvider[] = [];
+        const tParse = Date.now();
+        for await (const raw of streamJsonArray(res.entry.filePath)) {
+          state.recordsSeen++;
+          const prov = normalizeProvider(raw, selection.kind);
+          if (!prov) {
+            state.recordsSkippedNoNpi++;
+            continue;
+          }
+          collected.push(prov);
+        }
+        state.parseMs += Date.now() - tParse;
+        state.shardsParsed++;
+        candidates = collected;
+        indexState = indexState ?? "failed";
+      }
+      access.index = indexState;
+      state.filesChecked.push(access);
+      for (const provider of candidates) {
         onRecord({ provider, sourceUrl: url, downloadedAt: res.entry.downloadedAt });
       }
     } catch (err) {
       shardOk = false;
+      access.index = access.index ?? "failed";
+      state.filesChecked.push(access);
       state.errors.push({ url, error: err instanceof Error ? err.message : String(err) });
       await ds.cache.setParseStatus(url, "error").catch(() => undefined);
     } finally {
@@ -323,6 +460,18 @@ async function scanSelection(
     }
   }
   return state;
+}
+
+function performanceOf(state: ScanState, totalMs: number): PerformanceStats {
+  return {
+    totalMs,
+    downloadMs: state.downloadMs,
+    parseMs: state.parseMs,
+    indexBuildMs: state.indexBuildMs,
+    indexQueryMs: state.indexQueryMs,
+    shardsFromIndex: state.shardsFromIndex,
+    shardsParsed: state.shardsParsed,
+  };
 }
 
 function computeCompleteness(
@@ -368,11 +517,32 @@ function computeCompleteness(
   return { ...base, status: "complete" };
 }
 
+export interface PlanFilterInfo {
+  requested_hios: string;
+  year: number | null;
+  requested_member_variant: string | null;
+  requested_variant_suffix: string | null;
+  exact_member_variant_verified: false;
+}
+
+function planFilterOf(requestedHios: string | null, year: number | null | undefined, planIdRaw?: string | null): PlanFilterInfo | null {
+  if (!requestedHios) return null;
+  const raw = planIdRaw?.trim() ? planIdRaw.trim() : null;
+  const m = raw ? /-(\d+)$/.exec(raw) : null;
+  return {
+    requested_hios: requestedHios,
+    year: year ?? null,
+    requested_member_variant: raw,
+    requested_variant_suffix: m ? (m[1] as string) : null,
+    exact_member_variant_verified: false,
+  };
+}
+
 export interface SearchResponse {
   status: string;
   completeness: Completeness;
   taxonomy_warning: Record<string, unknown> | null;
-  plan_filter: { requested_hios: string; year: number | null } | null;
+  plan_filter: PlanFilterInfo | null;
   disclaimer: string;
   count: number;
   total_count: number;
@@ -381,6 +551,8 @@ export interface SearchResponse {
   matches: Record<string, unknown>[];
   files_checked: FileAccess[];
   errors: FileError[];
+  index_errors?: FileError[];
+  performance?: PerformanceStats;
   scan: { records_seen: number; records_skipped_no_npi: number };
   freshness: Freshness;
   message?: string;
@@ -395,11 +567,12 @@ function freshnessOf(ds: AmbetterDataSource, idx: Awaited<ReturnType<AmbetterDat
   };
 }
 
-export async function executeSearch(
+async function executeSearchInner(
   ds: AmbetterDataSource,
   kind: ProviderKind,
   params: SearchParams,
 ): Promise<SearchResponse> {
+  const startedAt = Date.now();
   const { limit, offset } = validateSearchParams(params);
   const requestedHios = params.planId ? normalizeHios(params.planId) : null;
   const kindLabel = kind === "individual" ? "provider" : "facility";
@@ -426,7 +599,7 @@ export async function executeSearch(
             "The Centene source carries specialty text only, no NUCC taxonomy codes. " +
             "Search by specialty text instead; a code match cannot be verified from this source.",
         },
-        plan_filter: requestedHios ? { requested_hios: requestedHios, year: params.year ?? null } : null,
+        plan_filter: planFilterOf(requestedHios, params.year ?? null, params.planId),
         disclaimer: PARTICIPATION_DISCLAIMER,
         count: 0,
         total_count: 0,
@@ -435,6 +608,10 @@ export async function executeSearch(
         matches: [],
         files_checked: [],
         errors: [],
+        performance: performanceOf(
+          { downloadMs: 0, parseMs: 0, indexBuildMs: 0, indexQueryMs: 0, shardsFromIndex: 0, shardsParsed: 0 } as ScanState,
+          Date.now() - startedAt,
+        ),
         scan: { records_seen: 0, records_skipped_no_npi: 0 },
         freshness,
         message: "No search was performed: taxonomy codes are not present in the source data.",
@@ -452,7 +629,24 @@ export async function executeSearch(
     Boolean(params.nearZip || (params.nearLat !== undefined && params.nearLat !== null));
 
   const matches: Record<string, unknown>[] = [];
-  const state = await scanSelection(ds, selection, params.forceDownload ?? false, (rec) => {
+  const specialtyTerm = (params.specialty || params.taxonomy || "").trim();
+  const state = await scanSelection(
+    ds,
+    selection,
+    params.forceDownload ?? false,
+    (url) =>
+      ds.providerIndex.queryMatches(url, kind, {
+        name: params.name,
+        npi: params.npi,
+        zipCode: params.zipCode,
+        city: params.city,
+        state: params.state,
+        specialtyTerm: specialtyTerm || null,
+        facilityType: params.facilityType,
+        requestedHios,
+        year: params.year ?? null,
+      }),
+    (rec) => {
     const p = rec.provider;
     if (!recordMatches(p, params, requestedHios)) return;
     const distance = computeDistance(p, params);
@@ -460,7 +654,7 @@ export async function executeSearch(
     const matchedEntries = p.plans.filter(
       (pl) => requestedHios && pl.planId === requestedHios && (params.year == null || pl.years.includes(params.year)),
     );
-    const assessment = participationAssessment(p.plans, requestedHios, params.year ?? null);
+    const assessment = participationAssessment(p.plans, requestedHios, params.year ?? null, params.planId);
     matches.push({
       ...providerToJson(p, rec.sourceUrl, rec.downloadedAt),
       addresses: addressesToJson(p, rec.sourceUrl),
@@ -482,13 +676,11 @@ export async function executeSearch(
   const page = matches.slice(offset, offset + limit);
   const completeness = computeCompleteness(selection, state, kindLabel);
 
-  await ds.cleanupCache().catch(() => undefined);
-
   return {
     status: completeness.status === "unavailable" ? "unavailable" : "ok",
     completeness,
     taxonomy_warning: taxonomyWarning,
-    plan_filter: requestedHios ? { requested_hios: requestedHios, year: params.year ?? null } : null,
+    plan_filter: planFilterOf(requestedHios, params.year ?? null, params.planId),
     disclaimer: PARTICIPATION_DISCLAIMER,
     count: page.length,
     total_count: total,
@@ -497,9 +689,30 @@ export async function executeSearch(
     matches: page,
     files_checked: state.filesChecked,
     errors: state.errors,
+    index_errors: state.indexErrors.length > 0 ? state.indexErrors : undefined,
+    performance: performanceOf(state, Date.now() - startedAt),
     scan: { records_seen: state.recordsSeen, records_skipped_no_npi: state.recordsSkippedNoNpi },
     freshness,
   };
+}
+
+/** Operation-tracked wrapper: cleanup (incl. index pruning) runs after the
+ * operation ends, never underneath another active search. */
+export async function executeSearch(
+  ds: AmbetterDataSource,
+  kind: ProviderKind,
+  params: SearchParams,
+): Promise<SearchResponse> {
+  const startedAt = Date.now();
+  ds.beginOperation();
+  try {
+    const res = await executeSearchInner(ds, kind, params);
+    if (res.performance) res.performance.totalMs = Date.now() - startedAt;
+    return res;
+  } finally {
+    ds.endOperation();
+    await ds.cleanupCache().catch(() => undefined);
+  }
 }
 
 export interface GetProviderParams {
@@ -510,7 +723,8 @@ export interface GetProviderParams {
   forceDownload?: boolean;
 }
 
-export async function getProvider(ds: AmbetterDataSource, params: GetProviderParams): Promise<Record<string, unknown>> {
+async function getProviderInner(ds: AmbetterDataSource, params: GetProviderParams): Promise<Record<string, unknown>> {
+  const startedAt = Date.now();
   const npi = (params.npi ?? "").trim();
   if (!npi) throw new Error("npi is required");
   if (params.maxShardsToCheck !== undefined && params.maxShardsToCheck !== null) {
@@ -525,22 +739,71 @@ export async function getProvider(ds: AmbetterDataSource, params: GetProviderPar
   const found: ScannedRecord[] = [];
   const filesChecked: FileAccess[] = [];
   const errors: FileError[] = [];
+  const indexErrors: FileError[] = [];
   let recordsSeen = 0;
   let recordsSkippedNoNpi = 0;
   let totalCandidates = 0;
   let totalCheckedOk = 0;
+  const perfTotals = { downloadMs: 0, parseMs: 0, indexBuildMs: 0, indexQueryMs: 0, shardsFromIndex: 0, shardsParsed: 0 };
 
   for (const kind of ["individual", "facility"] as const) {
     const selection = selectShards(idx.manifest, kind, params.maxShardsToCheck ?? null);
     totalCandidates += selection.candidates.length;
-    const state = await scanSelection(ds, selection, params.forceDownload ?? false, (rec) => {
-      if (rec.provider.npi === npi) found.push(rec);
-    });
+    const state = await scanSelection(
+      ds,
+      selection,
+      params.forceDownload ?? false,
+      (url) => ds.providerIndex.queryByNpi(url, npi),
+      (rec) => {
+        if (rec.provider.npi === npi) found.push(rec);
+      },
+    );
     filesChecked.push(...state.filesChecked);
     errors.push(...state.errors);
+    indexErrors.push(...state.indexErrors);
     recordsSeen += state.recordsSeen;
     recordsSkippedNoNpi += state.recordsSkippedNoNpi;
     totalCheckedOk += state.shardsOk;
+    perfTotals.downloadMs += state.downloadMs;
+    perfTotals.parseMs += state.parseMs;
+    perfTotals.indexBuildMs += state.indexBuildMs;
+    perfTotals.indexQueryMs += state.indexQueryMs;
+    perfTotals.shardsFromIndex += state.shardsFromIndex;
+    perfTotals.shardsParsed += state.shardsParsed;
+  }
+  const performance: PerformanceStats = { ...perfTotals, totalMs: Date.now() - startedAt };
+
+  // Verbatim raw records: index hits hold reconstructed records, so for the
+  // (few) matched shards, re-stream once and swap in the exact source rows.
+  if (ds.providerIndex.enabled && found.length > 0) {
+    const byShard = new Map<string, ScannedRecord[]>();
+    for (const rec of found) {
+      const arr = byShard.get(rec.sourceUrl) ?? [];
+      arr.push(rec);
+      byShard.set(rec.sourceUrl, arr);
+    }
+    for (const [url, recs] of byShard) {
+      const filePath = ds.cache.filePathForUrl(url);
+      const release = await ds.cache.acquireLease(filePath);
+      try {
+        const wanted = new Set(recs.map((r) => `${r.provider.kind}\u0000${r.provider.recordType}`));
+        for await (const raw of streamJsonArray(filePath)) {
+          const prov = normalizeProvider(raw, recs[0]!.provider.kind);
+          if (!prov || prov.npi !== npi) continue;
+          if (!wanted.has(`${prov.kind}\u0000${prov.recordType}`)) continue;
+          const idxFound = found.findIndex(
+            (r) => r.sourceUrl === url && r.provider.kind === prov.kind && r.provider.recordType === prov.recordType,
+          );
+          if (idxFound >= 0) {
+            found[idxFound] = { ...found[idxFound]!, provider: prov };
+          }
+        }
+      } catch (err) {
+        errors.push({ url, error: `raw extraction failed: ${err instanceof Error ? err.message : String(err)}` });
+      } finally {
+        release();
+      }
+    }
   }
 
   const cappedEither =
@@ -581,8 +844,6 @@ export async function getProvider(ds: AmbetterDataSource, params: GetProviderPar
               shardsTotal: totalCandidates,
             };
 
-  await ds.cleanupCache().catch(() => undefined);
-
   if (found.length === 0) {
     const exhaustive = completeness.status === "complete";
     return {
@@ -598,6 +859,9 @@ export async function getProvider(ds: AmbetterDataSource, params: GetProviderPar
           "This is NOT proof the provider is absent from the full index or out of network.",
       files_checked: filesChecked,
       errors,
+      index_errors: indexErrors.length > 0 ? indexErrors : undefined,
+      performance,
+      plan_filter: planFilterOf(requestedHios, params.year ?? null, params.planId),
       scan: { records_seen: recordsSeen, records_skipped_no_npi: recordsSkippedNoNpi },
       freshness,
     };
@@ -642,7 +906,8 @@ export async function getProvider(ds: AmbetterDataSource, params: GetProviderPar
     })),
     addresses: allAddresses,
     plans: allPlans.map(planToJson),
-    plan_participation: participationAssessment(allPlans, requestedHios, params.year ?? null),
+    plan_participation: participationAssessment(allPlans, requestedHios, params.year ?? null, params.planId),
+    plan_filter: planFilterOf(requestedHios, params.year ?? null, params.planId),
     disclaimer: PARTICIPATION_DISCLAIMER,
     source_records: found.map((rec) => ({
       source_url: rec.sourceUrl,
@@ -652,7 +917,24 @@ export async function getProvider(ds: AmbetterDataSource, params: GetProviderPar
     })),
     files_checked: filesChecked,
     errors,
+    index_errors: indexErrors.length > 0 ? indexErrors : undefined,
+    performance,
     scan: { records_seen: recordsSeen, records_skipped_no_npi: recordsSkippedNoNpi },
     freshness,
   };
+}
+
+/** Operation-tracked wrapper (see executeSearch). */
+export async function getProvider(ds: AmbetterDataSource, params: GetProviderParams): Promise<Record<string, unknown>> {
+  const startedAt = Date.now();
+  ds.beginOperation();
+  try {
+    const res = await getProviderInner(ds, params);
+    const perf = res.performance as PerformanceStats | undefined;
+    if (perf) perf.totalMs = Date.now() - startedAt;
+    return res;
+  } finally {
+    ds.endOperation();
+    await ds.cleanupCache().catch(() => undefined);
+  }
 }
