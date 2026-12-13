@@ -1,0 +1,11 @@
+node_modules/
+dist/
+*.tsbuildinfo
+coverage/
+.DS_Store
+.env
+*.log
+
+# Exported files (regenerable via export_providers)
+*.csv
+*.xlsx
