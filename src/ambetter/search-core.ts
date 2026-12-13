@@ -50,6 +50,12 @@ export interface SearchParams {
   /** Explicit scan cap; omitting it means an exhaustive (complete) search. */
   maxShardsToCheck?: number | null;
   forceDownload?: boolean;
+  /**
+   * Explicit opt-in to the legacy nationwide shard scan. Ordinary searches
+   * require `location`; without one (and without this flag) the search
+   * returns `missing_location` and scans nothing.
+   */
+  nationwideOptIn?: boolean;
 }
 
 export const MAX_LIMIT = 10000;
@@ -699,6 +705,57 @@ async function executeSearchInner(
   };
 }
 
+/** Ordinary provider/facility searches require a location. Nationwide
+ * scanning is available only as an explicit opt-in (nationwideOptIn). */
+function missingLocationResponse(
+  ds: AmbetterDataSource,
+  params: SearchParams,
+  startedAt: number,
+): SearchResponse {
+  const { limit, offset } = validateSearchParams(params);
+  const requestedHios = params.planId ? normalizeHios(params.planId) : null;
+  return {
+    status: "missing_location",
+    completeness: {
+      status: "unavailable",
+      reason:
+        "Location is required for provider/facility search. No source shards were scanned.",
+      shardsChecked: 0,
+      shardsSelected: 0,
+      shardsTotal: 0,
+    },
+    taxonomy_warning: null,
+    plan_filter: planFilterOf(requestedHios, params.year ?? null, params.planId),
+    disclaimer: PARTICIPATION_DISCLAIMER,
+    count: 0,
+    total_count: 0,
+    limit,
+    offset,
+    matches: [],
+    files_checked: [],
+    errors: [],
+    performance: {
+      totalMs: Date.now() - startedAt,
+      downloadMs: 0,
+      parseMs: 0,
+      indexBuildMs: 0,
+      indexQueryMs: 0,
+      shardsFromIndex: 0,
+      shardsParsed: 0,
+    },
+    scan: { records_seen: 0, records_skipped_no_npi: 0 },
+    freshness: {
+      indexUrl: ds.config.indexUrl,
+      indexRetrievedAt: "",
+      indexFromCache: false,
+      cacheDir: ds.config.cacheDir,
+    },
+    message:
+      'Provide location (e.g. "Allen, TX" or "75013") with optional radius_miles for a local-database search, ' +
+      "or set nationwide_opt_in=true to explicitly scan the nationwide source shards.",
+  };
+}
+
 /** Operation-tracked wrapper: cleanup (incl. index pruning) runs after the
  * operation ends, never underneath another active search. Location-bearing
  * searches go through the geographic local database (dynamic import to
@@ -714,11 +771,11 @@ export async function executeSearch(
     if (params.location) {
       const { geoSearch } = await import("./geo-search.js");
       const res = await geoSearch(ds, kind, params);
-      if (res) {
-        if (res.performance) res.performance.totalMs = Date.now() - startedAt;
-        return res;
-      }
-      // No usable local database: fall through to the legacy shard scan.
+      if (res.performance) res.performance.totalMs = Date.now() - startedAt;
+      return res;
+    }
+    if (!params.nationwideOptIn) {
+      return missingLocationResponse(ds, params, startedAt);
     }
     const res = await executeSearchInner(ds, kind, params);
     if (res.performance) res.performance.totalMs = Date.now() - startedAt;
@@ -907,6 +964,7 @@ async function getProviderInner(ds: AmbetterDataSource, params: GetProviderParam
       index_errors: indexErrors.length > 0 ? indexErrors : undefined,
       performance,
       geographic_coverage: geoCoverage ?? undefined,
+      search_scope: skipLegacy ? "local_geographic_database" : "nationwide_shard_scan",
       plan_filter: planFilterOf(requestedHios, params.year ?? null, params.planId),
       scan: { records_seen: recordsSeen, records_skipped_no_npi: recordsSkippedNoNpi },
       freshness,
@@ -966,6 +1024,7 @@ async function getProviderInner(ds: AmbetterDataSource, params: GetProviderParam
     index_errors: indexErrors.length > 0 ? indexErrors : undefined,
     performance,
     geographic_coverage: geoCoverage ?? undefined,
+    search_scope: skipLegacy ? "local_geographic_database" : "nationwide_shard_scan",
     ...(skipLegacy
       ? {
           source_note:

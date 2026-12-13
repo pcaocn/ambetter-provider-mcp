@@ -14,7 +14,7 @@ describe("SQLite normalized index (second-level cache)", () => {
   it("builds on first search and reuses without reparsing on the second", async () => {
     const mock = makeMockFetch();
     const ds = await makeDataSource(mock.fetchFn);
-    const first = await searchProviders(ds, { specialty: "Neurology" });
+    const first = await searchProviders(ds, { nationwideOptIn: true, specialty: "Neurology" });
     expect(first.count).toBe(1);
     expect(ds.providerIndex.enabled).toBe(true);
     expect(first.files_checked[0]?.index).toBe("built");
@@ -22,7 +22,7 @@ describe("SQLite normalized index (second-level cache)", () => {
     expect(first.performance?.shardsFromIndex).toBe(0);
     expect(ds.providerIndex.getShard(shardUrl("individual", 0))?.recordCount).toBe(1);
 
-    const second = await searchProviders(ds, { specialty: "Neurology" });
+    const second = await searchProviders(ds, { nationwideOptIn: true, specialty: "Neurology" });
     expect(second.count).toBe(1);
     expect(second.files_checked[0]?.index).toBe("hit");
     expect(second.files_checked[0]?.cache).toBe("hit");
@@ -37,18 +37,18 @@ describe("SQLite normalized index (second-level cache)", () => {
     const mock = makeMockFetch();
     const ds = await makeDataSource(mock.fetchFn);
     const url = shardUrl("individual", 0);
-    expect((await searchProviders(ds, { name: "Chao" })).count).toBe(1);
+    expect((await searchProviders(ds, { nationwideOptIn: true, name: "Chao" })).count).toBe(1);
     // Upstream changes the shard: new record set, same mock ETag.
     const replacement = individual({
       name: { first: "Ada", middle: "", last: "Newperson" },
       addresses: [{ address: "9 Oak St", city: "Austin", state: "TX", zip: "73301", phone: "5125559999" }],
     });
     mock.bodies.set(url, JSON.stringify([replacement]));
-    const forced = await searchProviders(ds, { name: "Newperson", forceDownload: true });
+    const forced = await searchProviders(ds, { nationwideOptIn: true, name: "Newperson", forceDownload: true });
     expect(forced.count).toBe(1);
     expect(forced.files_checked[0]?.index).toBe("built");
     // Stale indexed record must not leak into results.
-    const stale = await searchProviders(ds, { name: "Chao" });
+    const stale = await searchProviders(ds, { nationwideOptIn: true, name: "Chao" });
     expect(stale.count).toBe(0);
     expect(stale.files_checked[0]?.index).toBe("hit");
   });
@@ -56,7 +56,7 @@ describe("SQLite normalized index (second-level cache)", () => {
   it("get_provider returns the verbatim raw record on an index hit", async () => {
     const mock = makeMockFetch();
     const ds = await makeDataSource(mock.fetchFn);
-    await searchProviders(ds, { npi: "1417164153" }); // builds index
+    await searchProviders(ds, { nationwideOptIn: true, npi: "1417164153" }); // builds index
     const gp = await getProvider(ds, { npi: "1417164153", planId: TARGET, year: 2027 });
     expect(gp.status).toBe("ok");
     const recs = gp.source_records as Record<string, any>[];
@@ -71,7 +71,7 @@ describe("SQLite normalized index (second-level cache)", () => {
     const mock = makeMockFetch();
     const ds = await makeDataSource(mock.fetchFn);
     const url = shardUrl("individual", 0);
-    await searchProviders(ds, { state: "TX" });
+    await searchProviders(ds, { nationwideOptIn: true, state: "TX" });
     expect(ds.providerIndex.getShard(url)).not.toBeNull();
     // Simulate raw-file eviction, then try cleanup while an operation is active.
     const entry = await ds.cache.readEntry(url);
@@ -90,7 +90,7 @@ describe("plan-variant semantics", () => {
   it("reports HIOS match separately and never claims exact variant verification", async () => {
     const mock = makeMockFetch();
     const ds = await makeDataSource(mock.fetchFn);
-    const res = await searchProviders(ds, {
+    const res = await searchProviders(ds, { nationwideOptIn: true,
       npi: "1417164153",
       planId: "87226TX0060015-06",
       year: 2027,
@@ -107,7 +107,7 @@ describe("plan-variant semantics", () => {
   it("bare HIOS request has no variant suffix but still never claims verification", async () => {
     const mock = makeMockFetch();
     const ds = await makeDataSource(mock.fetchFn);
-    const res = await searchProviders(ds, { npi: "1417164153", planId: TARGET, year: 2027 });
+    const res = await searchProviders(ds, { nationwideOptIn: true, npi: "1417164153", planId: TARGET, year: 2027 });
     const m = res.matches[0] as Record<string, any>;
     expect(m.plan_participation.requested_variant_suffix).toBeNull();
     expect(m.plan_participation.exact_member_variant_verified).toBe(false);
@@ -128,7 +128,7 @@ describe("ZIP radius fallback with provider coordinates (regression)", () => {
   it("provider coords + far near_zip + no reference coords -> excluded by ZIP tier (not passed through)", async () => {
     const mock = makeMockFetch({ individualShards: [[houston()]], facilityShards: [] });
     const ds = await makeDataSource(mock.fetchFn);
-    const res = await searchProviders(ds, { nearZip: "78257", radiusMiles: 10 });
+    const res = await searchProviders(ds, { nationwideOptIn: true, nearZip: "78257", radiusMiles: 10 });
     expect(res.count).toBe(0);
     expect(res.total_count).toBe(0);
   });
@@ -136,7 +136,7 @@ describe("ZIP radius fallback with provider coordinates (regression)", () => {
   it("provider coords + exact near_zip + no reference coords -> included via ZIP tier, distance still null", async () => {
     const mock = makeMockFetch({ individualShards: [[houston()]], facilityShards: [] });
     const ds = await makeDataSource(mock.fetchFn);
-    const res = await searchProviders(ds, { nearZip: "77001", radiusMiles: 10 });
+    const res = await searchProviders(ds, { nationwideOptIn: true, nearZip: "77001", radiusMiles: 10 });
     expect(res.count).toBe(1);
     const d = (res.matches[0] as Record<string, any>).distance;
     expect(d.basis).toBe("zip_prefix_fallback");
@@ -147,7 +147,7 @@ describe("ZIP radius fallback with provider coordinates (regression)", () => {
   it("provider coords + same ZIP3 + small radius -> excluded (ZIP3 needs >=25mi)", async () => {
     const mock = makeMockFetch({ individualShards: [[houston()]], facilityShards: [] });
     const ds = await makeDataSource(mock.fetchFn);
-    const res = await searchProviders(ds, { nearZip: "77002", radiusMiles: 10 });
+    const res = await searchProviders(ds, { nationwideOptIn: true, nearZip: "77002", radiusMiles: 10 });
     expect(res.count).toBe(0);
   });
 });

@@ -10,7 +10,7 @@ export function registerExportProviders(server: McpServer, ds: AmbetterDataSourc
     "export_providers",
     {
       description:
-        "Export only the records returned by a specified search (one row per practice location) to CSV or XLSX. Missing source fields are flagged in *_status/missing_fields columns rather than left indistinguishable from verified negatives. The response reports whether the exported search was complete or partial. output_path must be under the working directory, temp dir, or local cache directory.",
+        "Export only the records returned by a specified search (one row per practice location) to CSV or XLSX. Like search, a location is required unless nationwide_opt_in=true is set explicitly. Missing source fields are flagged in *_status/missing_fields columns rather than left indistinguishable from verified negatives. The response reports whether the exported search was complete or partial. output_path must be under the working directory, temp dir, or local cache directory.",
       inputSchema: z.object({
         format: z.enum(["csv", "xlsx"]).optional().default("csv"),
         output_path: z.string().describe("Destination file path (restricted roots; see description)."),
@@ -27,11 +27,18 @@ export function registerExportProviders(server: McpServer, ds: AmbetterDataSourc
         limit: z.number().int().min(1).max(10000).optional().describe("Default 1000."),
         max_shards_to_check: z.number().int().min(1).optional(),
         force_download: z.boolean().optional(),
+        location: z
+          .union([z.string(), z.object({ city: z.string().optional(), state: z.string().optional(), zip: z.string().optional() })])
+          .optional()
+          .describe("Geographic export via the local database (see search_providers)."),
+        nationwide_opt_in: z.boolean().optional().describe("Explicit nationwide scan instead of a location export."),
       }),
     },
     async (args) =>
       handle(() =>
         exportProviders(ds, {
+          location: args.location ?? null,
+          nationwideOptIn: args.nationwide_opt_in ?? false,
           format: args.format ?? "csv",
           outputPath: args.output_path,
           kinds: args.kinds,

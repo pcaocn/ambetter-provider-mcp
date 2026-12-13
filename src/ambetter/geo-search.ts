@@ -96,7 +96,7 @@ export async function geoSearch(
   ds: AmbetterDataSource,
   kind: ProviderKind,
   params: SearchParams,
-): Promise<SearchResponse | null> {
+): Promise<SearchResponse> {
   const { limit, offset } = validateSearchParams(params);
   const requestedHios = params.planId ? normalizeHios(params.planId) : null;
   const startedAt = Date.now();
@@ -108,7 +108,59 @@ export async function geoSearch(
     year: params.year ?? null,
   });
   const active = await ds.geo.active();
-  if (!active || !coverage.location) return null;
+  if (!active || !coverage.location) {
+    // Location was explicitly requested but no usable local database could
+    // be established. Per contract this is `unavailable` — never a silent
+    // fall back to nationwide scanning.
+    return {
+      status: "unavailable",
+      completeness: {
+        status: "unavailable",
+        reason: coverage.message ?? coverage.completeness.reason ?? "Geographic coverage could not be established.",
+        shardsChecked: coverage.progress.individualShardsProcessed + coverage.progress.facilityShardsProcessed,
+        shardsSelected: coverage.progress.individualShardsTotal + coverage.progress.facilityShardsTotal,
+        shardsTotal: coverage.progress.individualShardsTotal + coverage.progress.facilityShardsTotal,
+      },
+      taxonomy_warning: null,
+      plan_filter: requestedHios
+        ? {
+            requested_hios: requestedHios,
+            year: params.year ?? null,
+            requested_member_variant: params.planId?.trim() || null,
+            requested_variant_suffix: /-(\d+)$/.exec(params.planId?.trim() ?? "")?.[1] ?? null,
+            exact_member_variant_verified: false,
+          }
+        : null,
+      disclaimer: PARTICIPATION_DISCLAIMER,
+      count: 0,
+      total_count: 0,
+      limit,
+      offset,
+      matches: [],
+      files_checked: coverage.files_downloaded ?? [],
+      errors: coverage.errors,
+      geographic_coverage: coverage,
+      performance: {
+        totalMs: Date.now() - startedAt,
+        downloadMs: coverage.timings?.downloadMs ?? 0,
+        parseMs: coverage.timings?.ingestMs ?? 0,
+        indexBuildMs: coverage.timings?.ingestMs ?? 0,
+        indexQueryMs: 0,
+        shardsFromIndex: 0,
+        shardsParsed: 0,
+      },
+      scan: { records_seen: 0, records_skipped_no_npi: 0 },
+      freshness: {
+        indexUrl: coverage.sourceIndexUrl ?? ds.config.indexUrl,
+        indexRetrievedAt: coverage.lastRefreshAt ?? coverage.builtAt ?? "",
+        indexFromCache: true,
+        cacheDir: ds.config.cacheDir,
+      },
+      message:
+        "Geographic coverage could not be established, so no search was performed. " +
+        "Retry (the building database resumes), or explicitly opt into a nationwide scan with nationwide_opt_in=true.",
+    } satisfies SearchResponse;
+  }
 
   const freshness = {
     indexUrl: coverage.sourceIndexUrl ?? ds.config.indexUrl,
@@ -299,8 +351,24 @@ export async function geoLookupProvider(
     });
   }
   const active = await ds.geo.active().catch(() => null);
-  if (!active && !coverage) return null;
-  if (!active) return null;
+  if (!active) {
+    if (!params.location) return null; // no-location lookup may still fall back to legacy scan
+    // Location was explicit but coverage could not be established: scope is
+    // the local database, so report unavailable instead of scanning nationwide.
+    return {
+      found: [],
+      completeness: {
+        status: "unavailable",
+        reason: coverage?.message ?? coverage?.completeness.reason ?? "Geographic database unavailable.",
+        shardsChecked: coverage
+          ? coverage.progress.individualShardsProcessed + coverage.progress.facilityShardsProcessed
+          : 0,
+        shardsSelected: coverage ? coverage.progress.individualShardsTotal + coverage.progress.facilityShardsTotal : 0,
+        shardsTotal: coverage ? coverage.progress.individualShardsTotal + coverage.progress.facilityShardsTotal : 0,
+      },
+      coverage,
+    };
+  }
   const detailed = active.queryByNpiDetailed(params.npi);
   if (detailed.length === 0 && !params.location) return null; // legacy fallback may find it elsewhere
   const found = detailed.map((d) => ({

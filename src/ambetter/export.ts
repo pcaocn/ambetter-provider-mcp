@@ -164,7 +164,12 @@ export async function exportProviders(
       throw new Error(`kinds entries must be 'individual' or 'facility', got ${JSON.stringify(kind)}`);
     }
     const res = await executeSearch(ds, kind, searchParams);
-    if (res.status === "unsupported_taxonomy_code") {
+    if (
+      res.status === "unsupported_taxonomy_code" ||
+      res.status === "missing_location" ||
+      res.status === "unavailable"
+    ) {
+      // No search was (fully) performed: write no file and surface the reason.
       return { ...res, output_path: params.outputPath };
     }
     allMatches.push(...(res.matches as Match[]));

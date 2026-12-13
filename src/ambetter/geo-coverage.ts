@@ -255,7 +255,13 @@ export class GeoCoverageManager {
 
     const mode: CoverageResult["mode"] = !active ? "build" : params.force || !fresh ? "refresh" : "expand";
     const processAll = mode === "build" || mode === "expand" || (mode === "refresh" && missingZips.size > 0) || !!params.force;
-    const retainZips = processAll ? candidateZips : new Set([...candidateZips, ...(active ? active.coveredZipSet() : [])]);
+    // Retention set starts as the current request's candidates and is widened
+    // below (once the building DB is open) with ALL previously completed
+    // coverage. This union is load-bearing: ingestShard() deletes a shard's
+    // old rows before inserting the newly filtered ones, so retaining only
+    // the new candidate set during expansion/forced refresh would silently
+    // drop records for previously covered areas that remain marked complete.
+    const retainZips = new Set<string>(candidateZips);
 
     // --- manifest ------------------------------------------------------------
     let manifestResult;
@@ -288,6 +294,12 @@ export class GeoCoverageManager {
       }
     }
     const building = this.buildingDb;
+
+    // Always retain the union of the current candidate set with every ZIP
+    // from previously completed coverage (active DB and any completed areas
+    // already in the building generation). See retainZips note above.
+    if (active) for (const z of active.coveredZipSet()) retainZips.add(z);
+    for (const z of building.coveredZipSet()) retainZips.add(z);
 
     // Area row (resume reuses an incomplete match for the same request).
     const hios = params.planId ? normalizeHios(params.planId) : null;
@@ -476,8 +488,18 @@ export class GeoCoverageManager {
       building.setMeta("source_index_url", manifestResult.indexUrlUsed);
       building.setAreaComplete(areaId, true, nowIso);
       const publishedBuiltAt = building.getMeta("built_at") ?? nowIso;
-      await this.publishBuilding();
-      progress.status = "complete";
+      let publishError: string | null = null;
+      try {
+        await this.publishBuilding();
+      } catch (err) {
+        publishError = err instanceof Error ? err.message : String(err);
+        errors.push({
+          url: manifestResult.indexUrlUsed,
+          error: `publish failed: ${publishError}; previous active database preserved (building retained for resume)`,
+        });
+      }
+      if (publishError === null) {
+        progress.status = "complete";
       const result: CoverageResult = {
         ...baseResult,
         status: "ok",
@@ -496,11 +518,12 @@ export class GeoCoverageManager {
           `Local database ${mode === "build" ? "built" : mode === "expand" ? "expanded" : "refreshed"} for ${center.label} ` +
           `(${radius} miles, ${candidateZips.size} candidate ZIPs, ${indivOk + facOk} shards processed, ${unchangedSkipped} unchanged skipped).`,
       };
-      this.logProgress(result);
-      return result;
+        this.logProgress(result);
+        return result;
+      }
     }
 
-    // Verification failed: active DB untouched, building retained for resume.
+    // Verification or publication failed: active DB untouched, building retained for resume.
     progress.status = active || indivOk + facOk > 0 ? "partial" : "unavailable";
     const result: CoverageResult = {
       ...baseResult,
@@ -508,7 +531,7 @@ export class GeoCoverageManager {
       completeness: {
         status: progress.status === "unavailable" ? "unavailable" : "partial",
         reason:
-          `Build incomplete: ${errors.length} shard(s) failed and/or integrity check failed; ` +
+          `Build incomplete: ${errors.length} shard failure(s), integrity check, or publication failed (see errors); ` +
           "the previous active database (if any) is preserved unchanged.",
         shardsChecked: indivOk + facOk,
         shardsSelected: requiredAll.length,
@@ -526,22 +549,68 @@ export class GeoCoverageManager {
     return urls.filter((u) => have.has(u)).length;
   }
 
+  /** Test-only fault injection for publication-step failure tests. */
+  private publishFaults: { failMoveToPrevious?: boolean; failPromote?: boolean } = {};
+  setPublishFaultInjectionForTest(faults: { failMoveToPrevious?: boolean; failPromote?: boolean }): void {
+    this.publishFaults = faults;
+  }
+
+  /**
+   * Atomically promote building.db to active.db.
+   * Failure policy: no step's error is suppressed. The old active DB is
+   * moved to previous.db and verified (exists + integrity) BEFORE the
+   * building DB is promoted; if promotion fails, the previous generation
+   * is rolled back to active.db and the error propagates to the caller.
+   */
   private async publishBuilding(): Promise<void> {
     const cfg = this.ds.config;
     this.buildingDb?.close();
     this.buildingDb = null;
     this.activeDb?.close();
     this.activeDb = null;
-    if (existsSync(cfg.geoActiveDbPath)) {
-      await rm(cfg.geoPreviousDbPath, { force: true }).catch(() => undefined);
-      await rename(cfg.geoActiveDbPath, cfg.geoPreviousDbPath).catch(() => undefined);
-      // WAL sidecars of the retired generation must not leak into the new one.
-      await rm(`${cfg.geoActiveDbPath}-wal`, { force: true }).catch(() => undefined);
-      await rm(`${cfg.geoActiveDbPath}-shm`, { force: true }).catch(() => undefined);
+    const hadActive = existsSync(cfg.geoActiveDbPath);
+    let movedToPrevious = false;
+    try {
+      if (hadActive) {
+        if (this.publishFaults.failMoveToPrevious) {
+          throw new Error("injected publish failure: move active to previous");
+        }
+        await rm(cfg.geoPreviousDbPath, { force: true });
+        await rm(`${cfg.geoPreviousDbPath}-wal`, { force: true });
+        await rm(`${cfg.geoPreviousDbPath}-shm`, { force: true });
+        await rename(cfg.geoActiveDbPath, cfg.geoPreviousDbPath);
+        movedToPrevious = true;
+        // Verify preservation of the old generation before promoting.
+        if (!existsSync(cfg.geoPreviousDbPath)) {
+          throw new Error("publish verification failed: previous.db missing after move");
+        }
+        const check = new GeoDatabase(cfg.geoPreviousDbPath);
+        await check.open();
+        const ok = check.integrityOk();
+        check.close();
+        if (!ok) throw new Error("publish verification failed: integrity_check failed on preserved previous.db");
+        // WAL sidecars of the retired generation must not leak into the new one.
+        await rm(`${cfg.geoActiveDbPath}-wal`, { force: true });
+        await rm(`${cfg.geoActiveDbPath}-shm`, { force: true });
+      }
+      if (this.publishFaults.failPromote) {
+        throw new Error("injected publish failure: promote building to active");
+      }
+      await rename(cfg.geoBuildingDbPath, cfg.geoActiveDbPath);
+      await rm(`${cfg.geoBuildingDbPath}-wal`, { force: true });
+      await rm(`${cfg.geoBuildingDbPath}-shm`, { force: true });
+    } catch (err) {
+      // Roll back: restore the previous generation as active when promotion
+      // did not complete. The building file stays put for resume.
+      try {
+        if (movedToPrevious && !existsSync(cfg.geoActiveDbPath) && existsSync(cfg.geoPreviousDbPath)) {
+          await rename(cfg.geoPreviousDbPath, cfg.geoActiveDbPath);
+        }
+      } catch {
+        // Rollback failure is secondary; the original error propagates.
+      }
+      throw err;
     }
-    await rename(cfg.geoBuildingDbPath, cfg.geoActiveDbPath);
-    await rm(`${cfg.geoBuildingDbPath}-wal`, { force: true }).catch(() => undefined);
-    await rm(`${cfg.geoBuildingDbPath}-shm`, { force: true }).catch(() => undefined);
     this.activeDb = new GeoDatabase(cfg.geoActiveDbPath);
     await this.activeDb.open();
   }

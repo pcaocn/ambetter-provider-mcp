@@ -10,7 +10,7 @@ export const TARGET_YEAR = 2027;
 export const TARGET_STATE = "TX";
 
 export const DEFAULT_INDEX_URL =
-  "https://apitest.centene.com/ambetter/reference/cms-data-index.json";
+  "https://api.centene.com/ambetter/reference/cms-data-index.json";
 
 /** Default raw-file cache size limit: 2 GiB (AMBETTER_MAX_CACHE_BYTES=0 disables it). */
 export const DEFAULT_MAX_CACHE_BYTES = 2 * 1024 * 1024 * 1024;

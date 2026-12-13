@@ -11,7 +11,7 @@ export function registerGetProvider(server: McpServer, ds: AmbetterDataSource): 
     "get_provider",
     {
       description:
-        "Retrieve all records for one NPI from the official provider/facility files, including practice addresses, phones, specialties, organizations, full plans[], and verbatim source records. Absence is reported as not_found with completeness: only an exhaustive (complete) scan supports absence from the checked files, and even then it does not prove exact-plan participation status.",
+        "Retrieve all records for one NPI, including practice addresses, phones, specialties, organizations, and full plans[]. Scope is explicit in the response (search_scope): with a location it answers from the local geographic database (record shown is the normalized local copy); without one it checks the local DB first, then falls back to a nationwide shard scan for this direct NPI lookup. Absence is reported as not_found with completeness: only an exhaustive (complete) scan supports absence from the checked files, and even then it does not prove exact-plan participation status.",
       inputSchema: z.object({
         npi: z.string().describe("10-digit National Provider Identifier."),
         plan_id: z.string().optional().describe("Bare HIOS ID or member-facing code; used for the participation assessment."),

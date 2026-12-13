@@ -23,7 +23,7 @@ describe("hybrid search selection and downloads (spec tests 4-5)", () => {
       facilityShards: [[facility()]],
     });
     const ds = await makeDataSource(mock.fetchFn);
-    const res = await searchProviders(ds, { specialty: "Neurology" });
+    const res = await searchProviders(ds, { nationwideOptIn: true, specialty: "Neurology" });
     expect(res.status).toBe("ok");
     expect(res.count).toBe(1);
     expect(mock.getCount(shardUrl("individual", 0))).toBe(1);
@@ -37,7 +37,7 @@ describe("hybrid search selection and downloads (spec tests 4-5)", () => {
       facilityShards: [],
     });
     const ds = await makeDataSource(mock.fetchFn);
-    const res = await searchProviders(ds, { state: "TX", maxShardsToCheck: 1 });
+    const res = await searchProviders(ds, { nationwideOptIn: true, state: "TX", maxShardsToCheck: 1 });
     expect(mock.getCount(shardUrl("individual", 0))).toBe(1);
     expect(mock.getCount(shardUrl("individual", 1))).toBe(0);
     expect(res.completeness.status).toBe("partial");
@@ -47,9 +47,9 @@ describe("hybrid search selection and downloads (spec tests 4-5)", () => {
   it("second search reuses cached index and shards (no new GETs)", async () => {
     const mock = makeMockFetch();
     const ds = await makeDataSource(mock.fetchFn);
-    await searchProviders(ds, { state: "TX" });
+    await searchProviders(ds, { nationwideOptIn: true, state: "TX" });
     const callsAfterFirst = mock.calls.length;
-    const res = await searchProviders(ds, { state: "TX" });
+    const res = await searchProviders(ds, { nationwideOptIn: true, state: "TX" });
     expect(mock.calls.length).toBe(callsAfterFirst);
     expect(res.files_checked[0]?.cache).toBe("hit");
     expect(res.files_checked[0]?.bytesDownloaded).toBe(0);
@@ -63,7 +63,7 @@ describe("completeness labeling (spec tests 11-12)", () => {
       facilityShards: [],
     });
     const ds = await makeDataSource(mock.fetchFn);
-    const res = await searchProviders(ds, { state: "TX" });
+    const res = await searchProviders(ds, { nationwideOptIn: true, state: "TX" });
     expect(res.completeness.status).toBe("complete");
     expect(res.completeness.shardsChecked).toBe(2);
     expect(res.completeness.shardsTotal).toBe(2);
@@ -76,7 +76,7 @@ describe("completeness labeling (spec tests 11-12)", () => {
       facilityShards: [],
     });
     const ds = await makeDataSource(mock.fetchFn);
-    const res = await searchProviders(ds, { state: "TX", maxShardsToCheck: 1 });
+    const res = await searchProviders(ds, { nationwideOptIn: true, state: "TX", maxShardsToCheck: 1 });
     expect(res.completeness.status).toBe("partial");
     expect(res.completeness.reason).toContain("max_shards_to_check");
   });
@@ -88,7 +88,7 @@ describe("completeness labeling (spec tests 11-12)", () => {
     });
     const ds = await makeDataSource(mock.fetchFn);
     mock.failUrls.add(shardUrl("individual", 1));
-    const res = await searchProviders(ds, { state: "TX" });
+    const res = await searchProviders(ds, { nationwideOptIn: true, state: "TX" });
     expect(res.completeness.status).toBe("partial");
     expect(res.count).toBe(1);
     expect(res.errors).toHaveLength(1);
@@ -96,7 +96,7 @@ describe("completeness labeling (spec tests 11-12)", () => {
     const mock2 = makeMockFetch({ individualShards: [[individual()]], facilityShards: [] });
     const ds2 = await makeDataSource(mock2.fetchFn);
     mock2.failUrls.add(shardUrl("individual", 0));
-    const res2 = await searchProviders(ds2, { state: "TX" });
+    const res2 = await searchProviders(ds2, { nationwideOptIn: true, state: "TX" });
     expect(res2.status).toBe("unavailable");
     expect(res2.completeness.status).toBe("unavailable");
     expect(res2.matches).toEqual([]);
@@ -111,20 +111,20 @@ describe("plan matching (spec test 13)", () => {
     });
     const mock = makeMockFetch({ individualShards: [[individual(), sam2026]], facilityShards: [] });
     const ds = await makeDataSource(mock.fetchFn);
-    const byMemberCode = await searchProviders(ds, { planId: "87226TX0060015-06", year: 2027 });
+    const byMemberCode = await searchProviders(ds, { nationwideOptIn: true, planId: "87226TX0060015-06", year: 2027 });
     expect(byMemberCode.matches.map((m) => m.npi)).toEqual(["1417164153"]);
-    const otherYear = await searchProviders(ds, { planId: TARGET, year: 2026 });
+    const otherYear = await searchProviders(ds, { nationwideOptIn: true, planId: TARGET, year: 2026 });
     expect(otherYear.matches.map((m) => m.npi)).toContain("3333333333");
-    const otherPlan = await searchProviders(ds, { planId: OTHER_PLAN, year: 2027 });
+    const otherPlan = await searchProviders(ds, { nationwideOptIn: true, planId: OTHER_PLAN, year: 2027 });
     expect(otherPlan.matches.map((m) => m.npi)).toEqual(["1417164153"]);
-    const noPlan = await searchProviders(ds, { planId: "87226TX0060099", year: 2027 });
+    const noPlan = await searchProviders(ds, { nationwideOptIn: true, planId: "87226TX0060099", year: 2027 });
     expect(noPlan.count).toBe(0);
   });
 
   it("participation says listed only for the verified plan/year", async () => {
     const mock = makeMockFetch();
     const ds = await makeDataSource(mock.fetchFn);
-    const res = await searchProviders(ds, { npi: "1417164153", planId: TARGET, year: 2027 });
+    const res = await searchProviders(ds, { nationwideOptIn: true, npi: "1417164153", planId: TARGET, year: 2027 });
     const m = res.matches[0] as Record<string, any>;
     expect(m.plan_participation.status).toBe("listed_for_plan");
     expect(m.matched_plan.plan_id).toBe(TARGET);
@@ -153,11 +153,11 @@ describe("search filter semantics", () => {
 
   it("name/state/specialty/zip/city/npi filters work; no-NPI records skipped", async () => {
     const { ds } = await setup();
-    expect((await searchProviders(ds, { name: "chao", state: "TX" })).count).toBe(1);
-    expect((await searchProviders(ds, { specialty: "neurology" })).count).toBe(1);
-    expect((await searchProviders(ds, { zipCode: "78257" })).count).toBe(1);
-    expect((await searchProviders(ds, { city: "austin" })).count).toBe(1);
-    const byNpi = await searchProviders(ds, { npi: "2222222222" });
+    expect((await searchProviders(ds, { nationwideOptIn: true, name: "chao", state: "TX" })).count).toBe(1);
+    expect((await searchProviders(ds, { nationwideOptIn: true, specialty: "neurology" })).count).toBe(1);
+    expect((await searchProviders(ds, { nationwideOptIn: true, zipCode: "78257" })).count).toBe(1);
+    expect((await searchProviders(ds, { nationwideOptIn: true, city: "austin" })).count).toBe(1);
+    const byNpi = await searchProviders(ds, { nationwideOptIn: true, npi: "2222222222" });
     expect(byNpi.count).toBe(1);
     expect(byNpi.scan.records_skipped_no_npi).toBe(1);
     const m = byNpi.matches[0] as Record<string, any>;
@@ -168,7 +168,7 @@ describe("search filter semantics", () => {
 
   it("NUCC taxonomy code returns unsupported without downloading shards", async () => {
     const { ds, mock } = await setup();
-    const res = await searchProviders(ds, { taxonomy: "207RC0000X" });
+    const res = await searchProviders(ds, { nationwideOptIn: true, taxonomy: "207RC0000X" });
     expect(res.status).toBe("unsupported_taxonomy_code");
     expect(res.matches).toEqual([]);
     expect(mock.getCount(shardUrl("individual", 0))).toBe(0);
@@ -184,7 +184,7 @@ describe("search filter semantics", () => {
     });
     const mock = makeMockFetch({ individualShards: [[aaa, bbb]], facilityShards: [] });
     const ds = await makeDataSource(mock.fetchFn);
-    const res = await searchProviders(ds, { nearZip: "78257", radiusMiles: 10, limit: 1 });
+    const res = await searchProviders(ds, { nationwideOptIn: true, nearZip: "78257", radiusMiles: 10, limit: 1 });
     expect(res.total_count).toBe(1);
     expect(res.count).toBe(1);
     const d = (res.matches[0] as Record<string, any>).distance;
@@ -199,30 +199,30 @@ describe("search filter semantics", () => {
     });
     const mock = makeMockFetch({ individualShards: [[houston]], facilityShards: [] });
     const ds = await makeDataSource(mock.fetchFn);
-    const near = await searchProviders(ds, { nearLat: 29.76, nearLon: -95.37, radiusMiles: 5 });
+    const near = await searchProviders(ds, { nationwideOptIn: true, nearLat: 29.76, nearLon: -95.37, radiusMiles: 5 });
     expect(near.count).toBe(1);
     const d = (near.matches[0] as Record<string, any>).distance;
     expect(d.basis).toBe("coordinates");
     expect(d.distance_miles).toBe(0);
-    const far = await searchProviders(ds, { nearLat: 32.78, nearLon: -96.8, radiusMiles: 5 });
+    const far = await searchProviders(ds, { nationwideOptIn: true, nearLat: 32.78, nearLon: -96.8, radiusMiles: 5 });
     expect(far.count).toBe(0);
   });
 
   it("facility search by type downloads only facility shards", async () => {
     const { ds, mock } = await setup();
-    const res = await searchFacilities(ds, { facilityType: "DENTAL", state: "TX" });
+    const res = await searchFacilities(ds, { nationwideOptIn: true, facilityType: "DENTAL", state: "TX" });
     expect(res.count).toBe(1);
     expect(mock.getCount(shardUrl("facility", 0))).toBe(1);
-    expect((await searchFacilities(ds, { facilityType: "HOSPITAL" })).count).toBe(0);
+    expect((await searchFacilities(ds, { nationwideOptIn: true, facilityType: "HOSPITAL" })).count).toBe(0);
   });
 
   it("validation rejects bad limit/offset/radius/coords", async () => {
     const { ds } = await setup();
-    await expect(searchProviders(ds, { limit: 0 })).rejects.toThrow(/limit/);
-    await expect(searchProviders(ds, { limit: -1 })).rejects.toThrow(/limit/);
-    await expect(searchProviders(ds, { offset: -1 })).rejects.toThrow(/offset/);
-    await expect(searchProviders(ds, { radiusMiles: -5, nearZip: "78257" })).rejects.toThrow(/radius_miles/);
-    await expect(searchProviders(ds, { nearLat: 29 })).rejects.toThrow(/near_lat.*near_lon/);
+    await expect(searchProviders(ds, { nationwideOptIn: true, limit: 0 })).rejects.toThrow(/limit/);
+    await expect(searchProviders(ds, { nationwideOptIn: true, limit: -1 })).rejects.toThrow(/limit/);
+    await expect(searchProviders(ds, { nationwideOptIn: true, offset: -1 })).rejects.toThrow(/offset/);
+    await expect(searchProviders(ds, { nationwideOptIn: true, radiusMiles: -5, nearZip: "78257" })).rejects.toThrow(/radius_miles/);
+    await expect(searchProviders(ds, { nationwideOptIn: true, nearLat: 29 })).rejects.toThrow(/near_lat.*near_lon/);
   });
 });
 

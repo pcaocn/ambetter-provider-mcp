@@ -41,6 +41,10 @@ export const searchProvidersSchema = z.object({
     .optional()
     .describe("Cap candidate shards scanned. Omit for an exhaustive search; setting it makes the result explicitly partial."),
   force_download: z.boolean().optional().describe("Bypass data-file TTL for selected shards."),
+  nationwide_opt_in: z
+    .boolean()
+    .optional()
+    .describe("Explicitly opt into a nationwide source-shard scan instead of a location search. Without location or this flag the search returns missing_location and scans nothing."),
 });
 
 export function registerSearchProviders(server: McpServer, ds: AmbetterDataSource): void {
@@ -48,7 +52,7 @@ export function registerSearchProviders(server: McpServer, ds: AmbetterDataSourc
     "search_providers",
     {
       description:
-        "Search individual providers in Ambetter's official files. Downloads only the selected individual shards to a temporary cache (all of them by default for a complete search; cap with max_shards_to_check for an explicitly partial search). Results include only the matched plan entry -- use get_provider for a record's full plans[]. Completeness (complete/partial/unavailable), files_checked, and cache hit/miss are always reported.",
+        "Search individual providers. A location is required by default: the local geographic database is ensured (built/expanded/refreshed as needed) and queried, with ZIP-centroid distances (approximate -- not street-address or driving distance; exact only when the record carries coordinates). Without a location the search returns missing_location unless nationwide_opt_in=true is set explicitly for a nationwide shard scan. Results include only the matched plan entry -- use get_provider for a record's full plans[]. Completeness (complete/partial/unavailable), files_checked, and cache hit/miss are always reported.",
       inputSchema: searchProvidersSchema,
     },
     async (args) =>
@@ -72,6 +76,7 @@ export function registerSearchProviders(server: McpServer, ds: AmbetterDataSourc
           offset: args.offset,
           maxShardsToCheck: args.max_shards_to_check ?? null,
           forceDownload: args.force_download ?? false,
+          nationwideOptIn: args.nationwide_opt_in ?? false,
         }),
       ),
   );

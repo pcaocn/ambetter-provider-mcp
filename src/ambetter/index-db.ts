@@ -17,9 +17,9 @@
  *   <cacheDir>/index/providers.sqlite) and TTL-managed with the raw cache:
  *   ds.cleanupCache() prunes index rows whose shard URL is no longer in
  *   the raw cache (and never while a search operation is active).
- * - Uses Node's built-in node:sqlite when available (Node >= 22.5).
- *   On older runtimes the index stays disabled and searches fall back to
- *   streaming parses — correctness is unaffected.
+ * - Uses Node's built-in node:sqlite (requires Node >= 22.13; see
+ *   package.json engines). If it is unavailable the index stays disabled
+ *   and searches fall back to streaming parses — correctness unaffected.
  */
 import { mkdirSync } from "node:fs";
 import path from "node:path";

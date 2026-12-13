@@ -11,7 +11,7 @@ export function registerSearchFacilities(server: McpServer, ds: AmbetterDataSour
     "search_facilities",
     {
       description:
-        "Search facilities/groups (FACILITY and GROUP records) by name, facility_type (HOSPITAL, CLINIC, DENTAL, PHARMACY, FQHC, ...), NPI, location, or plan. Downloads only selected facility shards to the temporary cache; completeness and cache hit/miss are always reported.",
+        "Search facilities/groups (FACILITY and GROUP records) by name, facility_type (HOSPITAL, CLINIC, DENTAL, PHARMACY, FQHC, ...), NPI, location, or plan. A location is required by default (local geographic database; ZIP-centroid distances are approximate, not street-address or driving distance); set nationwide_opt_in=true only for an explicit nationwide scan. Completeness and cache hit/miss are always reported.",
       inputSchema: z.object({
         location: locationSchema.optional().describe("Geographic search via the local database (see search_providers)."),
         radius_miles: z.number().min(0.1).max(500).optional().describe("Coverage radius; default 30."),
@@ -28,6 +28,7 @@ export function registerSearchFacilities(server: McpServer, ds: AmbetterDataSour
         offset: z.number().int().min(0).max(1000000).optional(),
         max_shards_to_check: z.number().int().min(1).optional(),
         force_download: z.boolean().optional(),
+        nationwide_opt_in: z.boolean().optional().describe("Explicit nationwide shard scan instead of a location search. Without location or this flag the search returns missing_location."),
       }),
     },
     async (args) =>
@@ -48,6 +49,7 @@ export function registerSearchFacilities(server: McpServer, ds: AmbetterDataSour
           offset: args.offset,
           maxShardsToCheck: args.max_shards_to_check ?? null,
           forceDownload: args.force_download ?? false,
+          nationwideOptIn: args.nationwide_opt_in ?? false,
         }),
       ),
   );

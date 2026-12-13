@@ -13,7 +13,7 @@ describe("export_providers", () => {
     const mock = makeMockFetch({ individualShards: [[individual()]], facilityShards: [] });
     const ds = await makeDataSource(mock.fetchFn);
     const out = path.join(os.tmpdir(), `ambetter-export-${Date.now()}.csv`);
-    const res = await exportProviders(ds, {
+    const res = await exportProviders(ds, { nationwideOptIn: true,
       format: "csv",
       outputPath: out,
       kinds: ["individual"],
@@ -37,7 +37,7 @@ describe("export_providers", () => {
     const mock = makeMockFetch({ individualShards: [[individual()]], facilityShards: [] });
     const ds = await makeDataSource(mock.fetchFn);
     const out = path.join(os.tmpdir(), `ambetter-export-${Date.now()}.xlsx`);
-    const res = await exportProviders(ds, { format: "xlsx", outputPath: out, kinds: ["individual"] });
+    const res = await exportProviders(ds, { nationwideOptIn: true, format: "xlsx", outputPath: out, kinds: ["individual"] });
     expect(res.row_count).toBe(1);
     const wb = XLSX.readFile(out);
     const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]!] as never, { header: 1 }) as unknown[][];
@@ -48,11 +48,11 @@ describe("export_providers", () => {
     const mock = makeMockFetch({ individualShards: [[]], facilityShards: [[facility()]] });
     const ds = await makeDataSource(mock.fetchFn);
     const mk = (suffix: string) => path.join(os.tmpdir(), `ambetter-fac-${suffix}-${Date.now()}.csv`);
-    const byNpi = await exportProviders(ds, { format: "csv", outputPath: mk("a"), kinds: ["facility"], npi: "1548118060" });
+    const byNpi = await exportProviders(ds, { nationwideOptIn: true, format: "csv", outputPath: mk("a"), kinds: ["facility"], npi: "1548118060" });
     expect(byNpi.row_count).toBe(1);
-    const wrongNpi = await exportProviders(ds, { format: "csv", outputPath: mk("b"), kinds: ["facility"], npi: "9999999999" });
+    const wrongNpi = await exportProviders(ds, { nationwideOptIn: true, format: "csv", outputPath: mk("b"), kinds: ["facility"], npi: "9999999999" });
     expect(wrongNpi.row_count).toBe(0);
-    const bySpecialty = await exportProviders(ds, { format: "csv", outputPath: mk("c"), kinds: ["facility"], specialty: "Neurology" });
+    const bySpecialty = await exportProviders(ds, { nationwideOptIn: true, format: "csv", outputPath: mk("c"), kinds: ["facility"], specialty: "Neurology" });
     expect(bySpecialty.row_count).toBe(0);
   });
 
@@ -63,7 +63,7 @@ describe("export_providers", () => {
     });
     const ds = await makeDataSource(mock.fetchFn);
     const out = path.join(os.tmpdir(), `ambetter-partial-${Date.now()}.csv`);
-    const res = await exportProviders(ds, {
+    const res = await exportProviders(ds, { nationwideOptIn: true,
       format: "csv",
       outputPath: out,
       kinds: ["individual"],
@@ -82,7 +82,7 @@ describe("export_providers", () => {
     const mock = makeMockFetch({ individualShards: [[individual()]], facilityShards: [] });
     const ds = await makeDataSource(mock.fetchFn);
     const out = path.join("/tmp", `ambetter-tmp-test-${Date.now()}.csv`);
-    const res = await exportProviders(ds, { format: "csv", outputPath: out, kinds: ["individual"], limit: 1 });
+    const res = await exportProviders(ds, { nationwideOptIn: true, format: "csv", outputPath: out, kinds: ["individual"], limit: 1 });
     expect(res.status).toBe("ok");
     expect(String(res.output_path)).toContain("ambetter-tmp-test-");
   });
@@ -92,10 +92,10 @@ describe("export_providers", () => {
     const ds = await makeDataSource(mock.fetchFn);
     const evil = path.join(os.homedir(), "ambetter-evil-export.csv");
     await expect(
-      exportProviders(ds, { format: "csv", outputPath: evil, kinds: ["individual"] }),
+      exportProviders(ds, { nationwideOptIn: true, format: "csv", outputPath: evil, kinds: ["individual"] }),
     ).rejects.toThrow(/outside the allowed export locations/);
     await expect(
-      exportProviders(ds, { format: "pdf", outputPath: path.join(os.tmpdir(), "x.pdf") }),
+      exportProviders(ds, { nationwideOptIn: true, format: "pdf", outputPath: path.join(os.tmpdir(), "x.pdf") }),
     ).rejects.toThrow(/format must be/);
   });
 });

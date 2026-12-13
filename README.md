@@ -44,9 +44,9 @@ Default target plan: Ambetter from Superior HealthPlan (Texas),
 
 ## Requirements
 
-- [Node.js](https://nodejs.org) 22.5 or newer (the built-in SQLite search
-  index needs it; on Node 20 the server still runs but searches scan files
-  directly and are slower)
+- [Node.js](https://nodejs.org) **22.13 or newer** (required: the SQLite
+  databases use Node's built-in `node:sqlite`, stable without experimental
+  flags from 22.13)
 - Git
 
 ## Install
