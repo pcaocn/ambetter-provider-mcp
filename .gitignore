@@ -6,6 +6,9 @@ coverage/
 .env
 *.log
 
+# Generated local data, databases and temporary caches
+/data/
+
 # Exported files (regenerable via export_providers)
 *.csv
 *.xlsx

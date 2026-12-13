@@ -15,6 +15,7 @@ import { registerGetProvider } from "./tools/get-provider.js";
 import { registerSearchFacilities } from "./tools/search-facilities.js";
 import { registerGetPlanInfo } from "./tools/get-plan-info.js";
 import { registerExportProviders } from "./tools/export-providers.js";
+import { registerEnsureGeographicCoverage } from "./tools/ensure-geographic-coverage.js";
 
 export function createAmbetterServer(ds: AmbetterDataSource): McpServer {
   const server = new McpServer(
@@ -30,6 +31,7 @@ export function createAmbetterServer(ds: AmbetterDataSource): McpServer {
         "coordinates -- missing values are labeled as such.",
     },
   );
+  registerEnsureGeographicCoverage(server, ds);
   registerRefreshData(server, ds);
   registerSearchProviders(server, ds);
   registerGetProvider(server, ds);
@@ -46,6 +48,6 @@ export async function startServer(): Promise<void> {
   const server = createAmbetterServer(ds);
   await server.connect(new StdioServerTransport());
   console.error(
-    `[ambetter-mcp] listening on stdio; cache=${config.cacheDir}; index=${config.indexUrl} (fetched lazily on first use)`,
+    `[ambetter-mcp] listening on stdio; data=${config.dataDir}; cache=${config.cacheDir}; index=${config.indexUrl} (fetched lazily on first use)`,
   );
 }

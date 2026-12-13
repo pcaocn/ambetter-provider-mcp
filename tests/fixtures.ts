@@ -6,8 +6,9 @@ import { mkdtemp } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-import type { AmbetterConfig } from "../src/config.js";
+import { dataDirsForProjectRoot, type AmbetterConfig } from "../src/config.js";
 import { AmbetterDataSource } from "../src/ambetter/data-source.js";
+import type { ZipDataset } from "../src/ambetter/geo-zip.js";
 
 export const TARGET = "87226TX0060015";
 export const OTHER_PLAN = "87226TX0060009";
@@ -87,6 +88,7 @@ export interface MockUpstream {
   getCount: (url: string) => number;
   failUrls: Set<string>;
   bodies: Map<string, string>;
+  etagOverrides: Map<string, string>;
 }
 
 export interface MockOptions {
@@ -123,7 +125,8 @@ export function makeMockFetch(opts: MockOptions = {}): MockUpstream {
   const calls: string[] = [];
   const failUrls = new Set<string>();
 
-  const etagFor = (url: string) => `"${url.split("/").pop()}-v1"`;
+  const etagOverrides = new Map<string, string>();
+  const etagFor = (url: string) => etagOverrides.get(url) ?? `"${url.split("/").pop()}-v1"`;
 
   const fetchFn = (async (input: unknown, init?: RequestInit) => {
     const req = new Request(input as string | URL | Request, init);
@@ -155,21 +158,31 @@ export function makeMockFetch(opts: MockOptions = {}): MockUpstream {
     getCount: (url: string) => calls.filter((c) => c === `GET ${url}`).length,
     failUrls,
     bodies,
+    etagOverrides,
   };
 }
 
-export async function makeDataSource(fetchFn: typeof fetch): Promise<AmbetterDataSource> {
-  const cacheDir = await mkdtemp(path.join(os.tmpdir(), "ambetter-test-"));
+export async function makeDataSource(
+  fetchFn: typeof fetch,
+  opts: { zipDataset?: ZipDataset; nowFn?: () => number } = {},
+): Promise<AmbetterDataSource> {
+  const root = await mkdtemp(path.join(os.tmpdir(), "ambetter-test-"));
   const config: AmbetterConfig = {
+    ...dataDirsForProjectRoot(root),
     indexUrl: INDEX_URL,
-    cacheDir,
-    indexDbPath: path.join(cacheDir, "index", "providers.sqlite"),
     indexTtlSeconds: 3600,
     dataTtlSeconds: 3600,
     maxConcurrentDownloads: 2,
     requestTimeoutMs: 5000,
+    freshnessDays: 7,
+    ingestionBatchSize: 10,
   };
-  const ds = new AmbetterDataSource(config, { fetchFn, logger: () => undefined });
+  const ds = new AmbetterDataSource(config, {
+    fetchFn,
+    logger: () => undefined,
+    geoZipDataset: opts.zipDataset,
+    geoNowFn: opts.nowFn,
+  });
   await ds.init();
   return ds;
 }

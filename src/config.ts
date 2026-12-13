@@ -1,5 +1,6 @@
-import os from "node:os";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 export const PACKAGE_VERSION = "1.0.0";
 
@@ -14,12 +15,70 @@ export const DEFAULT_INDEX_URL =
 /** Default raw-file cache size limit: 2 GiB (AMBETTER_MAX_CACHE_BYTES=0 disables it). */
 export const DEFAULT_MAX_CACHE_BYTES = 2 * 1024 * 1024 * 1024;
 
-export interface AmbetterConfig {
-  indexUrl: string;
-  /** Root of the temporary download cache (default: <os.tmpdir()>/ambetter-mcp). */
+/** Default geographic freshness window: 7 days. */
+export const DEFAULT_FRESHNESS_DAYS = 7;
+
+/**
+ * Resolve the project root from this module's own location (never from
+ * process.cwd(), which is wherever the MCP host happened to launch us).
+ * Walks up from the module directory looking for our package.json.
+ */
+export function findProjectRoot(startDir: string = path.dirname(fileURLToPath(import.meta.url))): string {
+  let dir = path.resolve(startDir);
+  for (let i = 0; i < 10; i++) {
+    const pkgPath = path.join(dir, "package.json");
+    if (existsSync(pkgPath)) {
+      try {
+        const pkg = JSON.parse(readFileSync(pkgPath, "utf8")) as { name?: string };
+        if (pkg.name === "ambetter-provider-mcp") return dir;
+      } catch {
+        // Keep walking; a malformed package.json is not our anchor.
+      }
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  throw new Error(
+    `Could not locate the ambetter-provider-mcp project root from ${startDir}; ` +
+      "project-local data storage requires running from the project checkout",
+  );
+}
+
+export interface DataDirs {
+  projectRoot: string;
+  dataDir: string;
   cacheDir: string;
-  /** SQLite normalized-index database path (default: <cacheDir>/index/providers.sqlite). */
+  databasesDir: string;
+  metadataDir: string;
+  geocodingDir: string;
+  geoActiveDbPath: string;
+  geoBuildingDbPath: string;
+  geoPreviousDbPath: string;
   indexDbPath: string;
+}
+
+/** Mandatory project-local storage layout (no external data-dir override). */
+export function dataDirsForProjectRoot(projectRoot: string): DataDirs {
+  const dataDir = path.join(projectRoot, "data");
+  const cacheDir = path.join(dataDir, "cache");
+  const databasesDir = path.join(dataDir, "databases");
+  return {
+    projectRoot,
+    dataDir,
+    cacheDir,
+    databasesDir,
+    metadataDir: path.join(dataDir, "metadata"),
+    geocodingDir: path.join(dataDir, "geocoding"),
+    geoActiveDbPath: path.join(databasesDir, "active.db"),
+    geoBuildingDbPath: path.join(databasesDir, "building.db"),
+    geoPreviousDbPath: path.join(databasesDir, "previous.db"),
+    indexDbPath: path.join(cacheDir, "index", "providers.sqlite"),
+  };
+}
+
+export interface AmbetterConfig extends DataDirs {
+  indexUrl: string;
   /** How long the small official index/manifest is reused. */
   indexTtlSeconds: number;
   /** How long downloaded provider/facility/plan data files are reused. */
@@ -29,6 +88,10 @@ export interface AmbetterConfig {
   requestTimeoutMs: number;
   /** Maximum total bytes retained in the raw-file cache (undefined = unlimited). */
   maxCacheBytes?: number;
+  /** Geographic database freshness window in days (default 7). */
+  freshnessDays: number;
+  /** Shards processed per ingestion batch (default 10). */
+  ingestionBatchSize: number;
 }
 
 function parsePositiveInt(env: NodeJS.ProcessEnv, name: string, fallback: number): number {
@@ -52,22 +115,19 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AmbetterConfig
   if (parsed.protocol !== "https:") {
     throw new Error(`Invalid configuration: AMBETTER_INDEX_URL must use https, got ${parsed.protocol}`);
   }
-  const cacheDir = env.AMBETTER_CACHE_DIR?.trim()
-    ? path.resolve(env.AMBETTER_CACHE_DIR)
-    : path.join(os.tmpdir(), "ambetter-mcp");
-
-  const indexDbPath = env.AMBETTER_INDEX_DB_PATH?.trim()
-    ? path.resolve(env.AMBETTER_INDEX_DB_PATH)
-    : path.join(cacheDir, "index", "providers.sqlite");
+  // Project-local storage is mandatory: AMBETTER_CACHE_DIR /
+  // AMBETTER_INDEX_DB_PATH are intentionally NOT honored.
+  const dirs = dataDirsForProjectRoot(findProjectRoot());
 
   const config: AmbetterConfig = {
+    ...dirs,
     indexUrl,
-    cacheDir,
-    indexDbPath,
     indexTtlSeconds: parsePositiveInt(env, "AMBETTER_INDEX_TTL_SECONDS", 3 * 60 * 60),
     dataTtlSeconds: parsePositiveInt(env, "AMBETTER_DATA_TTL_SECONDS", 24 * 60 * 60),
     maxConcurrentDownloads: parsePositiveInt(env, "AMBETTER_MAX_CONCURRENT_DOWNLOADS", 2),
     requestTimeoutMs: parsePositiveInt(env, "AMBETTER_REQUEST_TIMEOUT_MS", 60_000),
+    freshnessDays: parsePositiveInt(env, "AMBETTER_FRESHNESS_DAYS", DEFAULT_FRESHNESS_DAYS),
+    ingestionBatchSize: parsePositiveInt(env, "AMBETTER_INGESTION_BATCH_SIZE", 10),
   };
   const maxCacheRaw = env.AMBETTER_MAX_CACHE_BYTES?.trim();
   if (maxCacheRaw === "0") {

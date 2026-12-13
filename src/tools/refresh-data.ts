@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { AmbetterDataSource } from "../ambetter/data-source.js";
 import { refreshData } from "../ambetter/refresh.js";
 import { handle } from "./result.js";
+import { locationSchema } from "./location-schema.js";
 
 export function registerRefreshData(server: McpServer, ds: AmbetterDataSource): void {
   server.registerTool(
@@ -24,6 +25,10 @@ export function registerRefreshData(server: McpServer, ds: AmbetterDataSource): 
           .min(0)
           .optional()
           .describe("Explicitly download at most this many provider/facility shards per category. Omit/0 downloads none."),
+        location: locationSchema.optional().describe("Refresh geographic coverage for this location in the local database (batched ingestion, raw shards deleted after processing)."),
+        radius_miles: z.number().min(0.1).max(500).optional(),
+        plan_id: z.string().optional(),
+        year: z.number().int().optional(),
       }),
     },
     async (args) =>
@@ -33,6 +38,10 @@ export function registerRefreshData(server: McpServer, ds: AmbetterDataSource): 
           state: args.state ?? null,
           force: args.force ?? false,
           maxShardsPerKind: args.max_shards_per_kind ?? null,
+          location: args.location ?? null,
+          radiusMiles: args.radius_miles ?? null,
+          planId: args.plan_id ?? null,
+          year: args.year ?? null,
         }),
       ),
   );

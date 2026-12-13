@@ -10,6 +10,7 @@ describe("MCP server registration", () => {
     const server = createAmbetterServer(ds);
     const registered = (server as unknown as { _registeredTools: Record<string, unknown> })._registeredTools;
     expect(Object.keys(registered).sort()).toEqual([
+      "ensure_geographic_coverage",
       "export_providers",
       "get_plan_info",
       "get_provider",

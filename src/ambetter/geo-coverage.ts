@@ -1,0 +1,615 @@
+/**
+ * Geographic coverage manager: decides whether the persistent local
+ * geographic database already covers a requested area, and if not, builds
+ * or expands it from Ambetter's official shards in small batches.
+ *
+ * Workflow per build/expand/refresh:
+ *   index -> select candidate ZIPs (ZIP-centroid dataset + buffer)
+ *   -> download shards in batches of <=10 (concurrency capped separately)
+ *   -> stream-parse, keep only records with an address in the candidate set
+ *   -> insert into building.db (one transaction per shard)
+ *   -> delete the raw shard file immediately on success (kept on failure)
+ *   -> verify integrity + all required shards processed
+ *   -> publish atomically building.db -> active.db (previous.db retained)
+ *
+ * The active database is never touched by a failed build. An incomplete
+ * building database is kept and resumed on the next ensure() call.
+ *
+ * Freshness: the active database is trusted for `freshnessDays` (default
+ * 7). After that, refresh checks each shard's ETag/Last-Modified against
+ * processing metadata and reprocesses only new/changed shards (unless the
+ * new request also needs wider geographic coverage, which forces a rescan
+ * because raw files were deleted after the previous build).
+ */
+import { copyFile, rename, rm } from "node:fs/promises";
+import { existsSync } from "node:fs";
+
+import type { AmbetterDataSource } from "./data-source.js";
+import { GeoDatabase } from "./geo-db.js";
+import {
+  ZipDataset,
+  loadZipDataset,
+  parseLocationInput,
+  type LocationInput,
+  type ResolvedCenter,
+} from "./geo-zip.js";
+import { normalizeHios } from "./manifest.js";
+import { normalizeProvider } from "./normalize.js";
+import { streamJsonArray } from "./parser.js";
+import type { Completeness, FileAccess, FileError, ProviderKind } from "../types/ambetter.js";
+
+export interface GeoEnsureParams {
+  location: LocationInput;
+  radiusMiles?: number | null;
+  planId?: string | null;
+  year?: number | null;
+  /** Force reprocessing (refresh) even when coverage is fresh. */
+  force?: boolean;
+}
+
+export interface CoverageProgress {
+  status: "reused" | "building" | "complete" | "partial" | "unavailable";
+  individualShardsProcessed: number;
+  individualShardsTotal: number;
+  facilityShardsProcessed: number;
+  facilityShardsTotal: number;
+  providersRetained: number;
+  facilitiesRetained: number;
+  unresolvedAddresses: number;
+  rawShardsCached: number;
+  batches: number;
+  maxBatchSize: number;
+  shardsDownloaded: number;
+  bytesDownloaded: number;
+}
+
+export interface CoverageResult {
+  status: "ok" | "partial" | "unavailable";
+  completeness: Completeness;
+  location: {
+    label: string;
+    centerZip: string;
+    centerLat: number;
+    centerLon: number;
+    city: string;
+    state: string;
+    radiusMiles: number;
+    bufferMiles: number;
+    candidateZipCount: number;
+    missingZipCount: number;
+  } | null;
+  areaId: number | null;
+  mode: "build" | "expand" | "refresh" | "reuse" | "unavailable";
+  fresh: boolean;
+  stale: boolean;
+  databaseAgeDays: number | null;
+  builtAt: string | null;
+  lastRefreshAt: string | null;
+  sourceIndexUrl: string | null;
+  progress: CoverageProgress;
+  errors: FileError[];
+  files_downloaded?: FileAccess[];
+  timings?: { downloadMs: number; ingestMs: number; totalMs: number };
+  message?: string;
+}
+
+const DEFAULT_RADIUS_MILES = 30;
+
+export class GeoCoverageManager {
+  private readonly ds: AmbetterDataSource;
+  private readonly injectedDataset?: ZipDataset;
+  private readonly nowFn: () => number;
+  private datasetCache: ZipDataset | null = null;
+  private activeDb: GeoDatabase | null = null;
+  private buildingDb: GeoDatabase | null = null;
+
+  constructor(
+    ds: AmbetterDataSource,
+    opts: { zipDataset?: ZipDataset; nowFn?: () => number } = {},
+  ) {
+    this.ds = ds;
+    this.injectedDataset = opts.zipDataset;
+    this.nowFn = opts.nowFn ?? Date.now;
+  }
+
+  close(): void {
+    this.activeDb?.close();
+    this.activeDb = null;
+    this.buildingDb?.close();
+    this.buildingDb = null;
+  }
+
+  hasActiveDb(): boolean {
+    return existsSync(this.ds.config.geoActiveDbPath);
+  }
+
+  async dataset(): Promise<ZipDataset> {
+    if (this.injectedDataset) return this.injectedDataset;
+    if (!this.datasetCache) this.datasetCache = await loadZipDataset(this.ds);
+    return this.datasetCache;
+  }
+
+  /** Opened active geographic DB, or null when no generation was published yet. */
+  async active(): Promise<GeoDatabase | null> {
+    if (this.activeDb) return this.activeDb;
+    if (!this.hasActiveDb()) return null;
+    const db = new GeoDatabase(this.ds.config.geoActiveDbPath);
+    await db.open();
+    this.activeDb = db;
+    return db;
+  }
+
+  private logProgress(result: CoverageResult): void {
+    const p = result.progress;
+    const lines = [
+      "Ambetter local database build",
+      result.location ? `Location: ${result.location.label}` : "Location: (unresolved)",
+      result.location ? `Center ZIP: ${result.location.centerZip}` : "",
+      result.location ? `Radius: ${result.location.radiusMiles} miles` : "",
+      `Individual provider shards: ${p.individualShardsProcessed} / ${p.individualShardsTotal}`,
+      `Facility shards: ${p.facilityShardsProcessed} / ${p.facilityShardsTotal}`,
+      `Local providers retained: ${p.providersRetained}`,
+      `Local facilities retained: ${p.facilitiesRetained}`,
+      `Raw shards currently cached: ${p.rawShardsCached}`,
+      `Database status: ${p.status}`,
+    ].filter(Boolean);
+    this.ds.log(lines.join("\n"));
+  }
+
+  async ensure(params: GeoEnsureParams): Promise<CoverageResult> {
+    const ensureStartedAt = Date.now();
+    const nowMs = this.nowFn();
+    const radius = params.radiusMiles ?? DEFAULT_RADIUS_MILES;
+    if (!(radius > 0) || radius > 500) {
+      throw new Error(`radius_miles must be between 0 (exclusive) and 500, got ${String(params.radiusMiles)}`);
+    }
+    const batchSize = Math.max(1, this.ds.config.ingestionBatchSize || 10);
+
+    // --- ZIP dataset + location resolution ---------------------------------
+    let dataset: ZipDataset;
+    try {
+      dataset = await this.dataset();
+    } catch (err) {
+      return this.unavailableResult(params, radius, `ZIP dataset unavailable: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    let center: ResolvedCenter;
+    try {
+      center = dataset.resolve(params.location);
+    } catch (err) {
+      // Invalid user location is a hard error, not a silent-empty result.
+      throw err;
+    }
+    const { zips: candidateZips, bufferMiles } = dataset.candidates(center.latitude, center.longitude, radius);
+    const locInfo = {
+      label: center.label,
+      centerZip: center.zip,
+      centerLat: center.latitude,
+      centerLon: center.longitude,
+      city: center.city,
+      state: center.state,
+      radiusMiles: radius,
+      bufferMiles,
+      candidateZipCount: candidateZips.size,
+      missingZipCount: 0,
+    };
+
+    // --- existing active DB: freshness + coverage ---------------------------
+    const active = await this.active();
+    let builtAt: string | null = null;
+    let lastRefreshAt: string | null = null;
+    let databaseAgeDays: number | null = null;
+    let fresh = false;
+    let missingZips = new Set(candidateZips);
+    if (active) {
+      builtAt = active.getMeta("built_at");
+      lastRefreshAt = active.getMeta("last_refresh_at") ?? builtAt;
+      const ref = lastRefreshAt ? Date.parse(lastRefreshAt) : NaN;
+      databaseAgeDays = Number.isFinite(ref) ? (nowMs - ref) / 86_400_000 : null;
+      fresh = databaseAgeDays !== null && databaseAgeDays < this.ds.config.freshnessDays;
+      const covered = active.coveredZipSet();
+      missingZips = new Set([...candidateZips].filter((z) => !covered.has(z)));
+    }
+
+    if (active && fresh && !params.force && missingZips.size === 0) {
+      const processed = active.processedShards();
+      const counts = active.counts();
+      const result: CoverageResult = {
+        status: "ok",
+        completeness: {
+          status: "complete",
+          shardsChecked: processed.size,
+          shardsSelected: processed.size,
+          shardsTotal: processed.size,
+        },
+        location: { ...locInfo, missingZipCount: 0 },
+        areaId: null,
+        mode: "reuse",
+        fresh: true,
+        stale: false,
+        databaseAgeDays,
+        builtAt,
+        lastRefreshAt,
+        sourceIndexUrl: active.getMeta("source_index_url"),
+        progress: {
+          status: "reused",
+          individualShardsProcessed: [...processed.values()].filter((s) => s.kind === "individual" && s.status === "ok").length,
+          individualShardsTotal: [...processed.values()].filter((s) => s.kind === "individual").length,
+          facilityShardsProcessed: [...processed.values()].filter((s) => s.kind === "facility" && s.status === "ok").length,
+          facilityShardsTotal: [...processed.values()].filter((s) => s.kind === "facility").length,
+          providersRetained: counts.providers,
+          facilitiesRetained: counts.facilities,
+          unresolvedAddresses: counts.unresolvedAddresses,
+          rawShardsCached: await this.countRawCached(requiredUrlsFromProcessed(processed)),
+          batches: 0,
+          maxBatchSize: 0,
+          shardsDownloaded: 0,
+          bytesDownloaded: 0,
+        },
+        errors: [],
+        files_downloaded: [],
+        timings: { downloadMs: 0, ingestMs: 0, totalMs: Date.now() - ensureStartedAt },
+        message: `Existing local database covers ${center.label} within ${radius} miles and is ${databaseAgeDays?.toFixed(1)} day(s) old (< ${this.ds.config.freshnessDays}-day freshness window).`,
+      };
+      return result;
+    }
+
+    const mode: CoverageResult["mode"] = !active ? "build" : params.force || !fresh ? "refresh" : "expand";
+    const processAll = mode === "build" || mode === "expand" || (mode === "refresh" && missingZips.size > 0) || !!params.force;
+    const retainZips = processAll ? candidateZips : new Set([...candidateZips, ...(active ? active.coveredZipSet() : [])]);
+
+    // --- manifest ------------------------------------------------------------
+    let manifestResult;
+    try {
+      manifestResult = await this.ds.getManifest({ force: !!params.force });
+    } catch (err) {
+      return this.unavailableResult(params, radius, `Official index unavailable: ${err instanceof Error ? err.message : String(err)}`, locInfo, active);
+    }
+    const manifest = manifestResult.manifest;
+    const requiredIndiv = manifest.individualUrls;
+    const requiredFac = manifest.facilityShardUrls;
+    const requiredAll = [...requiredIndiv, ...requiredFac];
+
+    // --- building DB (resume or seed from active) ----------------------------
+    const buildingPath = this.ds.config.geoBuildingDbPath;
+    if (!this.buildingDb) {
+      if (existsSync(buildingPath)) {
+        this.buildingDb = new GeoDatabase(buildingPath);
+        await this.buildingDb.open();
+      } else {
+        if (active) {
+          active.checkpoint();
+          await copyFile(this.ds.config.geoActiveDbPath, buildingPath).catch(() => undefined);
+        }
+        this.buildingDb = new GeoDatabase(buildingPath);
+        await this.buildingDb.open();
+        if (!active) {
+          this.buildingDb.setMeta("created_at", new Date(nowMs).toISOString());
+        }
+      }
+    }
+    const building = this.buildingDb;
+
+    // Area row (resume reuses an incomplete match for the same request).
+    const hios = params.planId ? normalizeHios(params.planId) : null;
+    let areaId = building.findOpenArea(center.label, center.zip, radius)?.id ?? null;
+    if (areaId === null) {
+      areaId = building.insertArea(
+        {
+          locationLabel: center.label,
+          centerLat: center.latitude,
+          centerLon: center.longitude,
+          centerZip: center.zip,
+          radiusMiles: radius,
+          bufferMiles,
+          candidateZipCount: candidateZips.size,
+          complete: false,
+          builtAt: null,
+          sourceIndexUrl: manifestResult.indexUrlUsed,
+          planId: hios,
+          coverageYear: params.year ?? null,
+        },
+        candidateZips,
+      );
+    }
+
+    // --- decide shards to process -------------------------------------------
+    const processedBefore = building.processedShards();
+    const toProcess: Array<{ url: string; kind: ProviderKind }> = [];
+    let unchangedSkipped = 0;
+    const groups: Array<{ kind: ProviderKind; urls: string[] }> = [
+      { kind: "individual", urls: requiredIndiv },
+      { kind: "facility", urls: requiredFac },
+    ];
+    for (const g of groups) {
+      for (const url of g.urls) {
+        if (processAll) {
+          toProcess.push({ url, kind: g.kind });
+          continue;
+        }
+        const row = processedBefore.get(url);
+        if (!row || row.status !== "ok") {
+          toProcess.push({ url, kind: g.kind });
+          continue;
+        }
+        const head = await this.ds.downloader.head(url);
+        const changed =
+          (head.etag !== null && row.etag !== null && head.etag !== row.etag) ||
+          (head.lastModified !== null && row.lastModified !== null && head.lastModified !== row.lastModified) ||
+          (head.etag === null && head.lastModified === null);
+        if (changed) toProcess.push({ url, kind: g.kind });
+        else unchangedSkipped++;
+      }
+    }
+    // Shards removed upstream (reconciliation happens at publish time).
+    const requiredSet = new Set(requiredAll);
+    const removedUrls = [...processedBefore.keys()].filter((u) => !requiredSet.has(u) && processedBefore.get(u)?.status === "ok");
+
+    // --- batched ingestion ----------------------------------------------------
+    const errors: FileError[] = [];
+    const filesDownloaded: FileAccess[] = [];
+    let batches = 0;
+    let maxBatchSize = 0;
+    let shardsDownloaded = 0;
+    let bytesDownloaded = 0;
+    let downloadMs = 0;
+    let ingestMs = 0;
+
+
+    // Retry safety: a shard that failed last time may still sit in the raw
+    // cache within its TTL (e.g. malformed bytes). Force a fresh download
+    // for previously-failed shards so a retry can actually recover.
+    for (const item of toProcess) {
+      if (processedBefore.get(item.url)?.status === "error") {
+        await this.ds.ensureDataFile(item.url, { force: true }).catch(() => undefined);
+      }
+    }
+
+    for (const g of groups) {
+      const mine = toProcess.filter((t) => t.kind === g.kind);
+      for (let i = 0; i < mine.length; i += batchSize) {
+        const batch = mine.slice(i, i + batchSize);
+        batches++;
+        maxBatchSize = Math.max(maxBatchSize, batch.length);
+        // Downloads within the batch run at the configured concurrency;
+        // processing itself is sequential per shard (bounded disk/mem).
+        const tDownload = Date.now();
+        const settled = await this.ds.downloader.ensureManySettled(
+          batch.map((b) => b.url),
+          { ttlSeconds: this.ds.config.dataTtlSeconds, force: !!params.force },
+        );
+        downloadMs += Date.now() - tDownload;
+        for (let j = 0; j < batch.length; j++) {
+          const item = batch[j] as { url: string; kind: ProviderKind };
+          const s = settled[j]!;
+          if (s.error || !s.result) {
+            const msg = s.error ?? "download failed";
+            errors.push({ url: item.url, error: msg });
+            building.markShardError(item.url, item.kind, msg);
+            continue;
+          }
+          const res = s.result;
+          shardsDownloaded++;
+          bytesDownloaded += res.bytesDownloaded;
+          filesDownloaded.push({
+            url: item.url,
+            cache: res.source,
+            bytesDownloaded: res.bytesDownloaded,
+            downloadedAt: res.entry.downloadedAt,
+            sizeBytes: res.entry.sizeBytes,
+          });
+          const release = await this.ds.cache.acquireLease(res.entry.filePath);
+          try {
+            const gen = (async function* (): AsyncGenerator<import("../types/ambetter.js").NormalizedProvider> {
+              for await (const raw of streamJsonArray(res.entry.filePath)) {
+                const prov = normalizeProvider(raw, item.kind);
+                if (!prov) continue;
+                const inArea = prov.addresses.some((a) => a.zip && retainZips.has(a.zip.slice(0, 5)));
+                if (inArea) yield prov;
+              }
+            })();
+            const tIngest = Date.now();
+            await building.ingestShard(item.url, item.kind, res.entry, gen);
+            ingestMs += Date.now() - tIngest;
+            await this.ds.cache.deleteEntry(res.entry).catch(() => undefined);
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            errors.push({ url: item.url, error: msg });
+            building.markShardError(item.url, item.kind, msg);
+          } finally {
+            release();
+          }
+        }
+        this.ds.log(
+          `Ambetter local database ${mode}: ${center.label} ${radius}mi — ` +
+            `${g.kind} shards in batch ${Math.floor(i / batchSize) + 1} done ` +
+            `(${Math.min(i + batch.length, mine.length)}/${mine.length} this run, ${unchangedSkipped} unchanged skipped)`,
+        );
+      }
+    }
+
+    // Reconcile removed shards inside the building generation.
+    if (removedUrls.length > 0) building.removeShards(removedUrls);
+
+    const buildingCounts = building.counts();
+    const processedAfter = building.processedShards();
+    const indivOk = requiredIndiv.filter((u) => processedAfter.get(u)?.status === "ok").length;
+    const facOk = requiredFac.filter((u) => processedAfter.get(u)?.status === "ok").length;
+    const allOk = indivOk === requiredIndiv.length && facOk === requiredFac.length && errors.length === 0;
+    const integrity = building.integrityOk();
+
+    const progress: CoverageProgress = {
+      status: "partial",
+      individualShardsProcessed: indivOk,
+      individualShardsTotal: requiredIndiv.length,
+      facilityShardsProcessed: facOk,
+      facilityShardsTotal: requiredFac.length,
+      providersRetained: buildingCounts.providers,
+      facilitiesRetained: buildingCounts.facilities,
+      unresolvedAddresses: buildingCounts.unresolvedAddresses,
+      rawShardsCached: await this.countRawCached(requiredAll),
+      batches,
+      maxBatchSize,
+      shardsDownloaded,
+      bytesDownloaded,
+    };
+
+    const baseResult = {
+      location: { ...locInfo, missingZipCount: missingZips.size },
+      areaId,
+      mode,
+      fresh: false,
+      stale: active ? !fresh : false,
+      databaseAgeDays,
+      builtAt,
+      lastRefreshAt,
+      sourceIndexUrl: manifestResult.indexUrlUsed,
+      progress,
+      errors,
+      files_downloaded: filesDownloaded,
+      timings: { downloadMs, ingestMs, totalMs: Date.now() - ensureStartedAt },
+    };
+
+    if (allOk && integrity) {
+      const nowIso = new Date(nowMs).toISOString();
+      building.setMeta("last_refresh_at", nowIso);
+      if (!building.getMeta("built_at")) building.setMeta("built_at", nowIso);
+      building.setMeta("source_index_url", manifestResult.indexUrlUsed);
+      building.setAreaComplete(areaId, true, nowIso);
+      const publishedBuiltAt = building.getMeta("built_at") ?? nowIso;
+      await this.publishBuilding();
+      progress.status = "complete";
+      const result: CoverageResult = {
+        ...baseResult,
+        status: "ok",
+        completeness: {
+          status: "complete",
+          shardsChecked: indivOk + facOk,
+          shardsSelected: requiredAll.length,
+          shardsTotal: requiredAll.length,
+        },
+        fresh: true,
+        stale: false,
+        builtAt: publishedBuiltAt,
+        lastRefreshAt: nowIso,
+        databaseAgeDays: 0,
+        message:
+          `Local database ${mode === "build" ? "built" : mode === "expand" ? "expanded" : "refreshed"} for ${center.label} ` +
+          `(${radius} miles, ${candidateZips.size} candidate ZIPs, ${indivOk + facOk} shards processed, ${unchangedSkipped} unchanged skipped).`,
+      };
+      this.logProgress(result);
+      return result;
+    }
+
+    // Verification failed: active DB untouched, building retained for resume.
+    progress.status = active || indivOk + facOk > 0 ? "partial" : "unavailable";
+    const result: CoverageResult = {
+      ...baseResult,
+      status: progress.status === "unavailable" ? "unavailable" : "partial",
+      completeness: {
+        status: progress.status === "unavailable" ? "unavailable" : "partial",
+        reason:
+          `Build incomplete: ${errors.length} shard(s) failed and/or integrity check failed; ` +
+          "the previous active database (if any) is preserved unchanged.",
+        shardsChecked: indivOk + facOk,
+        shardsSelected: requiredAll.length,
+        shardsTotal: requiredAll.length,
+      },
+      message: `Geographic build for ${center.label} is incomplete (${indivOk}/${requiredIndiv.length} provider and ${facOk}/${requiredFac.length} facility shards). Retry to resume from the building database.`,
+    };
+    this.logProgress(result);
+    return result;
+  }
+
+  private async countRawCached(urls: string[]): Promise<number> {
+    const entries = await this.ds.cache.listEntries();
+    const have = new Set(entries.map((e) => e.url));
+    return urls.filter((u) => have.has(u)).length;
+  }
+
+  private async publishBuilding(): Promise<void> {
+    const cfg = this.ds.config;
+    this.buildingDb?.close();
+    this.buildingDb = null;
+    this.activeDb?.close();
+    this.activeDb = null;
+    if (existsSync(cfg.geoActiveDbPath)) {
+      await rm(cfg.geoPreviousDbPath, { force: true }).catch(() => undefined);
+      await rename(cfg.geoActiveDbPath, cfg.geoPreviousDbPath).catch(() => undefined);
+      // WAL sidecars of the retired generation must not leak into the new one.
+      await rm(`${cfg.geoActiveDbPath}-wal`, { force: true }).catch(() => undefined);
+      await rm(`${cfg.geoActiveDbPath}-shm`, { force: true }).catch(() => undefined);
+    }
+    await rename(cfg.geoBuildingDbPath, cfg.geoActiveDbPath);
+    await rm(`${cfg.geoBuildingDbPath}-wal`, { force: true }).catch(() => undefined);
+    await rm(`${cfg.geoBuildingDbPath}-shm`, { force: true }).catch(() => undefined);
+    this.activeDb = new GeoDatabase(cfg.geoActiveDbPath);
+    await this.activeDb.open();
+  }
+
+  private unavailableResult(
+    params: GeoEnsureParams,
+    radius: number,
+    message: string,
+    locInfo?: CoverageResult["location"],
+    active?: GeoDatabase | null,
+  ): CoverageResult {
+    const parsed = parseLocationInput(params.location);
+    return {
+      status: "unavailable",
+      completeness: {
+        status: "unavailable",
+        reason: message,
+        shardsChecked: 0,
+        shardsSelected: 0,
+        shardsTotal: 0,
+      },
+      location:
+        locInfo ??
+        (parsed.zip || parsed.city
+          ? {
+              label: params.location.toString(),
+              centerZip: parsed.zip ?? "",
+              centerLat: 0,
+              centerLon: 0,
+              city: parsed.city ?? "",
+              state: parsed.state ?? "",
+              radiusMiles: radius,
+              bufferMiles: 0,
+              candidateZipCount: 0,
+              missingZipCount: 0,
+            }
+          : null),
+      areaId: null,
+      mode: "unavailable",
+      fresh: false,
+      stale: Boolean(active),
+      databaseAgeDays: null,
+      builtAt: active?.getMeta("built_at") ?? null,
+      lastRefreshAt: active?.getMeta("last_refresh_at") ?? null,
+      sourceIndexUrl: active?.getMeta("source_index_url") ?? null,
+      progress: {
+        status: "unavailable",
+        individualShardsProcessed: 0,
+        individualShardsTotal: 0,
+        facilityShardsProcessed: 0,
+        facilityShardsTotal: 0,
+        providersRetained: 0,
+        facilitiesRetained: 0,
+        unresolvedAddresses: 0,
+        rawShardsCached: 0,
+        batches: 0,
+        maxBatchSize: 0,
+        shardsDownloaded: 0,
+        bytesDownloaded: 0,
+      },
+      errors: [{ url: this.ds.config.indexUrl, error: message }],
+      files_downloaded: [],
+      timings: { downloadMs: 0, ingestMs: 0, totalMs: 0 },
+      message,
+    };
+  }
+}
+
+function requiredUrlsFromProcessed(processed: Map<string, { url: string }>): string[] {
+  return [...processed.keys()];
+}

@@ -29,6 +29,8 @@ import {
 } from "../types/ambetter.js";
 
 export interface SearchParams {
+  /** Geographic search: when set, ensure local geo coverage and query the local database. */
+  location?: import("./geo-zip.js").LocationInput | null;
   name?: string | null;
   npi?: string | null;
   zipCode?: string | null;
@@ -225,7 +227,7 @@ function computeDistance(provider: NormalizedProvider, params: SearchParams): Di
   return info;
 }
 
-function recordMatches(provider: NormalizedProvider, params: SearchParams, requestedHios: string | null): boolean {
+export function recordMatches(provider: NormalizedProvider, params: SearchParams, requestedHios: string | null): boolean {
   if (params.npi && provider.npi !== params.npi.trim()) return false;
   if (params.name) {
     if (!(provider.displayName ?? "").toLowerCase().includes(params.name.trim().toLowerCase())) return false;
@@ -257,11 +259,11 @@ function recordMatches(provider: NormalizedProvider, params: SearchParams, reque
   return true;
 }
 
-function planToJson(p: PlanParticipation): Record<string, unknown> {
+export function planToJson(p: PlanParticipation): Record<string, unknown> {
   return { plan_id: p.planId, plan_id_type: p.planIdType, network_tier: p.networkTier, years: p.years };
 }
 
-function providerToJson(p: NormalizedProvider, sourceUrl: string, downloadedAt: string): Record<string, unknown> {
+export function providerToJson(p: NormalizedProvider, sourceUrl: string, downloadedAt: string): Record<string, unknown> {
   return {
     npi: p.npi,
     record_type: p.recordType,
@@ -285,7 +287,7 @@ function providerToJson(p: NormalizedProvider, sourceUrl: string, downloadedAt: 
   };
 }
 
-function addressesToJson(p: NormalizedProvider, sourceUrl: string): Record<string, unknown>[] {
+export function addressesToJson(p: NormalizedProvider, sourceUrl: string): Record<string, unknown>[] {
   return p.addresses.map((a) => ({
     address: a.address,
     address_2: a.address2,
@@ -556,6 +558,7 @@ export interface SearchResponse {
   scan: { records_seen: number; records_skipped_no_npi: number };
   freshness: Freshness;
   message?: string;
+  geographic_coverage?: import("./geo-coverage.js").CoverageResult;
 }
 
 function freshnessOf(ds: AmbetterDataSource, idx: Awaited<ReturnType<AmbetterDataSource["getManifest"]>>): Freshness {
@@ -697,7 +700,9 @@ async function executeSearchInner(
 }
 
 /** Operation-tracked wrapper: cleanup (incl. index pruning) runs after the
- * operation ends, never underneath another active search. */
+ * operation ends, never underneath another active search. Location-bearing
+ * searches go through the geographic local database (dynamic import to
+ * avoid a module cycle with geo-search). */
 export async function executeSearch(
   ds: AmbetterDataSource,
   kind: ProviderKind,
@@ -706,6 +711,15 @@ export async function executeSearch(
   const startedAt = Date.now();
   ds.beginOperation();
   try {
+    if (params.location) {
+      const { geoSearch } = await import("./geo-search.js");
+      const res = await geoSearch(ds, kind, params);
+      if (res) {
+        if (res.performance) res.performance.totalMs = Date.now() - startedAt;
+        return res;
+      }
+      // No usable local database: fall through to the legacy shard scan.
+    }
     const res = await executeSearchInner(ds, kind, params);
     if (res.performance) res.performance.totalMs = Date.now() - startedAt;
     return res;
@@ -721,6 +735,9 @@ export interface GetProviderParams {
   year?: number | null;
   maxShardsToCheck?: number | null;
   forceDownload?: boolean;
+  /** When set, ensure geographic coverage for this location first and answer from the local DB. */
+  location?: import("./geo-zip.js").LocationInput | null;
+  radiusMiles?: number | null;
 }
 
 async function getProviderInner(ds: AmbetterDataSource, params: GetProviderParams): Promise<Record<string, unknown>> {
@@ -746,7 +763,32 @@ async function getProviderInner(ds: AmbetterDataSource, params: GetProviderParam
   let totalCheckedOk = 0;
   const perfTotals = { downloadMs: 0, parseMs: 0, indexBuildMs: 0, indexQueryMs: 0, shardsFromIndex: 0, shardsParsed: 0 };
 
-  for (const kind of ["individual", "facility"] as const) {
+  // Geographic local-DB fast path: with a location, ensure coverage then
+  // answer from SQLite; without one, a hit in an existing local DB wins and
+  // a miss falls back to the legacy shard scan below.
+  let geoCompleteness: Completeness | null = null;
+  let geoCoverage: import("./geo-coverage.js").CoverageResult | null = null;
+  let skipLegacy = false;
+  try {
+    const { geoLookupProvider } = await import("./geo-search.js");
+    const geoLookup = await geoLookupProvider(ds, {
+      npi,
+      location: params.location ?? null,
+      radiusMiles: params.radiusMiles ?? null,
+      planId: params.planId ?? null,
+      year: params.year ?? null,
+    });
+    if (geoLookup) {
+      skipLegacy = true;
+      geoCompleteness = geoLookup.completeness;
+      geoCoverage = geoLookup.coverage;
+      for (const f of geoLookup.found) found.push(f);
+    }
+  } catch {
+    // Geo lookup is an optimization; legacy scan remains the fallback.
+  }
+
+  if (!skipLegacy) for (const kind of ["individual", "facility"] as const) {
     const selection = selectShards(idx.manifest, kind, params.maxShardsToCheck ?? null);
     totalCandidates += selection.candidates.length;
     const state = await scanSelection(
@@ -812,8 +854,8 @@ async function getProviderInner(ds: AmbetterDataSource, params: GetProviderParam
       (idx.manifest.individualUrls.length > params.maxShardsToCheck ||
         idx.manifest.facilityShardUrls.length > params.maxShardsToCheck)) ||
     false;
-  const completeness: Completeness =
-    totalCheckedOk === 0
+  const completeness: Completeness = geoCompleteness ??
+    (totalCheckedOk === 0
       ? {
           status: "unavailable",
           reason: "No provider/facility shard could be retrieved and parsed (see errors).",
@@ -842,7 +884,7 @@ async function getProviderInner(ds: AmbetterDataSource, params: GetProviderParam
               shardsChecked: totalCheckedOk,
               shardsSelected: filesChecked.length,
               shardsTotal: totalCandidates,
-            };
+            });
 
   if (found.length === 0) {
     const exhaustive = completeness.status === "complete";
@@ -851,7 +893,10 @@ async function getProviderInner(ds: AmbetterDataSource, params: GetProviderParam
       npi,
       completeness,
       disclaimer: PARTICIPATION_DISCLAIMER,
-      message: exhaustive
+      message: skipLegacy && geoCoverage
+        ? `No record for NPI ${npi} in the local geographic database covering ${geoCoverage.location?.label ?? "the requested area"}. ` +
+          "The provider may exist outside that geographic coverage or under a different record; this does not prove absence from the full index."
+        : exhaustive
         ? `No record for NPI ${npi} in any provider/facility shard listed in the official index. ` +
           "This establishes absence from the checked Ambetter files only; it does not by itself prove " +
           "anything beyond those files (confirm with the plan/provider)."
@@ -861,6 +906,7 @@ async function getProviderInner(ds: AmbetterDataSource, params: GetProviderParam
       errors,
       index_errors: indexErrors.length > 0 ? indexErrors : undefined,
       performance,
+      geographic_coverage: geoCoverage ?? undefined,
       plan_filter: planFilterOf(requestedHios, params.year ?? null, params.planId),
       scan: { records_seen: recordsSeen, records_skipped_no_npi: recordsSkippedNoNpi },
       freshness,
@@ -919,6 +965,14 @@ async function getProviderInner(ds: AmbetterDataSource, params: GetProviderParam
     errors,
     index_errors: indexErrors.length > 0 ? indexErrors : undefined,
     performance,
+    geographic_coverage: geoCoverage ?? undefined,
+    ...(skipLegacy
+      ? {
+          source_note:
+            "Served from the local geographic database (built from the shard in source_records[].source_url; " +
+            "the raw file was deleted after ingestion, so the record shown is the normalized local copy).",
+        }
+      : {}),
     scan: { records_seen: recordsSeen, records_skipped_no_npi: recordsSkippedNoNpi },
     freshness,
   };

@@ -18,11 +18,12 @@ Behind the scenes it provides six tools:
 
 | Tool | What it does |
 |---|---|
-| `search_providers` | Find individual providers by name, specialty, city, ZIP, state, NPI, or plan |
+| `ensure_geographic_coverage` | Build/refresh a persistent local database for a location (e.g. "Allen, TX", 30 miles) from Ambetter's official files |
+| `search_providers` | Find individual providers by name, specialty, city/ZIP/state, distance, NPI, or plan — location searches use the local database |
 | `get_provider` | Full details for one provider by NPI — addresses, phone, specialties, plans |
 | `search_facilities` | Find hospitals, clinics, dental offices, and other facilities |
 | `get_plan_info` | Look up an Ambetter plan by its plan ID (e.g. the Texas Streamlined VALUE Silver) |
-| `refresh_data` | Refresh the official data index and plan catalog |
+| `refresh_data` | Refresh the official data index, plan catalog, or a location's local database |
 | `export_providers` | Export search results to CSV or Excel |
 
 A few things to know:
@@ -95,29 +96,29 @@ in the MCP `command` environment, but defaults are fine for most users:
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `AMBETTER_CACHE_DIR` | system temp dir `/ambetter-mcp` | Where downloaded files are cached |
-| `AMBETTER_DATA_TTL_SECONDS` | `86400` | How long (seconds) cached files are reused |
-| `AMBETTER_MAX_CACHE_BYTES` | `2147483648` (2 GiB) | Maximum total size of downloaded files kept; least-recently-used files are evicted beyond it. Set `0` for no limit |
-| `AMBETTER_INDEX_DB_PATH` | `<cache dir>/index/providers.sqlite` | Local search index database |
+| `AMBETTER_DATA_TTL_SECONDS` | `86400` | How long (seconds) cached downloads are reused |
+| `AMBETTER_MAX_CACHE_BYTES` | `2147483648` (2 GiB) | Maximum total size of downloaded files kept; least-recently-used files are evicted beyond it (never files in use). Set `0` for no limit |
+| `AMBETTER_FRESHNESS_DAYS` | `7` | How long (days) a built local area database is trusted before refresh |
+| `AMBETTER_MAX_CONCURRENT_DOWNLOADS` | `2` | Parallel downloads while building |
 
-To clear the cache manually, delete the `ambetter-mcp` folder inside your
-system temp directory.
+All data lives **inside this project** in a `data/` folder (download cache,
+databases) — nothing is written to your home directory or temp folder, no
+matter where Kilo launches the server from. To start over, delete `data/`.
 
-### How caching works
+### How location searches work
 
-Two layers, both temporary and auto-managed:
+When you ask about a place ("cardiologists in Allen, TX"), the server:
 
-1. **Downloaded files** are kept in the temp cache above (2 GiB limit by
-   default; files in use by a running search are never evicted).
-2. **A local search index** (SQLite) stores the parsed providers from each
-   downloaded file, keyed by that file's checksum. The first search over a
-   file builds its index entries (slower); repeat searches answer from the
-   index in milliseconds until the file changes upstream, when it's rebuilt.
-   Index entries for evicted files are pruned automatically.
-
-Note: if your existing cache is larger than 2 GiB, the oldest files are
-evicted on the next cleanup after upgrading; set
-`AMBETTER_MAX_CACHE_BYTES=0` before first run to keep everything.
+1. Resolves the location and 30-mile radius (configurable) to candidate ZIP
+   codes using a ZIP-centroid dataset (approximate — ZIP areas aren't exact
+   boundaries, and results say so).
+2. Checks the persistent local SQLite database: if coverage is complete and
+   under 7 days old, it answers instantly.
+3. Otherwise it builds/expands coverage by downloading Ambetter's shards in
+   small batches, keeping only records in the candidate ZIPs, then deleting
+   each raw shard. A failed build never touches the working database.
+4. Later questions reuse the database until it ages out or you ask about a
+   wider/new area, which expands coverage incrementally.
 
 ## Updating
 

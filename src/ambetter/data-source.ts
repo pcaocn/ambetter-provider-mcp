@@ -7,15 +7,23 @@
  * nothing is downloaded at construction/startup and there is no permanent
  * local mirror of the dataset.
  */
+import { promises as fs } from "node:fs";
+
 import type { AmbetterConfig } from "../config.js";
 import { FileCache } from "./cache.js";
 import { Downloader, type EnsureResult } from "./downloader.js";
+import { GeoCoverageManager } from "./geo-coverage.js";
+import type { ZipDataset } from "./geo-zip.js";
 import { ProviderIndex } from "./index-db.js";
 import { IndexClient, type ManifestResult } from "./index-client.js";
 
 export interface DataSourceOptions {
   fetchFn?: typeof fetch;
   logger?: (message: string) => void;
+  /** Injected ZIP dataset (tests); loaded from GeoNames in production. */
+  geoZipDataset?: ZipDataset;
+  /** Clock injection for freshness tests. */
+  geoNowFn?: () => number;
 }
 
 export class AmbetterDataSource {
@@ -25,12 +33,16 @@ export class AmbetterDataSource {
   readonly indexClient: IndexClient;
   /** SQLite normalized index (second-level parsed-data cache). */
   readonly providerIndex: ProviderIndex;
+  /** Geographic coverage manager (persistent local geo database). */
+  readonly geo: GeoCoverageManager;
+  readonly log: (message: string) => void;
   private activeOps = 0;
 
   constructor(config: AmbetterConfig, opts: DataSourceOptions = {}) {
     this.config = config;
     this.cache = new FileCache(config.cacheDir);
     const logger = opts.logger ?? ((m: string) => console.error(`[ambetter-mcp] ${m}`));
+    this.log = logger;
     this.downloader = new Downloader(this.cache, {
       requestTimeoutMs: config.requestTimeoutMs,
       maxConcurrentDownloads: config.maxConcurrentDownloads,
@@ -40,15 +52,23 @@ export class AmbetterDataSource {
     });
     this.indexClient = new IndexClient(config, this.downloader);
     this.providerIndex = new ProviderIndex(config.indexDbPath, logger);
+    this.geo = new GeoCoverageManager(this, {
+      zipDataset: opts.geoZipDataset,
+      nowFn: opts.geoNowFn,
+    });
   }
 
-  /** Prepare cache directories, open the SQLite index, sweep stale partials. No network. */
+  /** Prepare project-local data directories, open indexes, sweep stale partials. No network. */
   async init(): Promise<void> {
+    for (const dir of [this.config.dataDir, this.config.databasesDir, this.config.metadataDir, this.config.geocodingDir]) {
+      await fs.mkdir(dir, { recursive: true });
+    }
     await this.cache.init();
     await this.providerIndex.open();
   }
 
   close(): void {
+    this.geo.close();
     this.providerIndex.close();
   }
 

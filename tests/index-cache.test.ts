@@ -161,10 +161,12 @@ describe("cache size limit configuration", () => {
     expect(() => loadConfig({ AMBETTER_MAX_CACHE_BYTES: "-5" })).toThrow(/AMBETTER_MAX_CACHE_BYTES/);
   });
 
-  it("index DB path is configurable", () => {
+  it("storage is project-local regardless of cache env vars", () => {
     const c = loadConfig({ AMBETTER_CACHE_DIR: "/tmp/some-cache", AMBETTER_INDEX_DB_PATH: "/tmp/custom/idx.sqlite" });
-    expect(c.indexDbPath).toBe("/tmp/custom/idx.sqlite");
-    const d = loadConfig({ AMBETTER_CACHE_DIR: "/tmp/some-cache" });
-    expect(d.indexDbPath).toBe("/tmp/some-cache/index/providers.sqlite");
+    // Env overrides for the data directory are intentionally not honored.
+    expect(c.cacheDir).toBe(`${c.projectRoot}/data/cache`);
+    expect(c.indexDbPath).toBe(`${c.projectRoot}/data/cache/index/providers.sqlite`);
+    expect(c.geoActiveDbPath).toBe(`${c.projectRoot}/data/databases/active.db`);
+    expect(c.dataDir).toBe(`${c.projectRoot}/data`);
   });
 });

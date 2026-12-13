@@ -88,29 +88,62 @@ export class Downloader {
     return promise;
   }
 
-  /** Download many URLs with bounded concurrency; throws the first error. */
-  async downloadMany(
+  /** HEAD request for incremental-refresh change detection. Never throws
+   * on HTTP status; network failures return empty signals. */
+  async head(url: string): Promise<{ etag: string | null; lastModified: string | null; contentLength: number | null }> {
+    try {
+      const resp = await this.opts.fetchFn(url, {
+        method: "HEAD",
+        headers: { "user-agent": "ambetter-provider-mcp/1.0.0 (local directory cache)" },
+        signal: AbortSignal.timeout(this.opts.requestTimeoutMs),
+      });
+      const cl = resp.headers.get("content-length");
+      return {
+        etag: resp.headers.get("etag"),
+        lastModified: resp.headers.get("last-modified"),
+        contentLength: cl ? Number(cl) : null,
+      };
+    } catch {
+      return { etag: null, lastModified: null, contentLength: null };
+    }
+  }
+
+  /** Download many URLs with bounded concurrency; settles per URL. */
+  async ensureManySettled(
     urls: string[],
     opts: { ttlSeconds: number; force?: boolean },
-  ): Promise<EnsureResult[]> {
-    const results: EnsureResult[] = new Array(urls.length) as EnsureResult[];
+  ): Promise<Array<{ url: string; result?: EnsureResult; error?: string }>> {
+    const out: Array<{ url: string; result?: EnsureResult; error?: string }> = new Array(urls.length);
     let next = 0;
-    let firstError: unknown = null;
     const workers = Array.from(
       { length: Math.max(1, Math.min(this.opts.maxConcurrentDownloads, urls.length || 1)) },
       async () => {
         while (next < urls.length) {
           const index = next++;
+          const url = urls[index] as string;
           try {
-            results[index] = await this.ensure(urls[index] as string, opts);
+            out[index] = { url, result: await this.ensure(url, opts) };
           } catch (err) {
-            firstError ??= err;
+            out[index] = { url, error: err instanceof Error ? err.message : String(err) };
           }
         }
       },
     );
     await Promise.all(workers);
-    if (firstError) throw firstError;
+    return out;
+  }
+
+  /** Download many URLs with bounded concurrency; throws the first error. */
+  async downloadMany(
+    urls: string[],
+    opts: { ttlSeconds: number; force?: boolean },
+  ): Promise<EnsureResult[]> {
+    const settled = await this.ensureManySettled(urls, opts);
+    const results: EnsureResult[] = [];
+    for (const s of settled) {
+      if (s.error) throw new Error(s.error);
+      results.push(s.result as EnsureResult);
+    }
     return results;
   }
 

@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { AmbetterDataSource } from "../ambetter/data-source.js";
 import { getProvider } from "../ambetter/provider-search.js";
 import { handle } from "./result.js";
+import { locationSchema } from "./location-schema.js";
 
 export function registerGetProvider(server: McpServer, ds: AmbetterDataSource): void {
   server.registerTool(
@@ -22,11 +23,15 @@ export function registerGetProvider(server: McpServer, ds: AmbetterDataSource): 
           .optional()
           .describe("Cap shards scanned per category. Omit for an exhaustive search."),
         force_download: z.boolean().optional(),
+        location: locationSchema.optional().describe("Ensure geographic coverage for this location, then look up the NPI in the local DB."),
+        radius_miles: z.number().min(0.1).max(500).optional(),
       }),
     },
     async (args) =>
       handle(() =>
         getProvider(ds, {
+          location: args.location ?? null,
+          radiusMiles: args.radius_miles ?? null,
           npi: args.npi,
           planId: args.plan_id ?? null,
           year: args.year ?? null,

@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { AmbetterDataSource } from "../ambetter/data-source.js";
 import { searchFacilities } from "../ambetter/facility-search.js";
 import { handle } from "./result.js";
+import { locationSchema } from "./location-schema.js";
 
 export function registerSearchFacilities(server: McpServer, ds: AmbetterDataSource): void {
   server.registerTool(
@@ -12,6 +13,8 @@ export function registerSearchFacilities(server: McpServer, ds: AmbetterDataSour
       description:
         "Search facilities/groups (FACILITY and GROUP records) by name, facility_type (HOSPITAL, CLINIC, DENTAL, PHARMACY, FQHC, ...), NPI, location, or plan. Downloads only selected facility shards to the temporary cache; completeness and cache hit/miss are always reported.",
       inputSchema: z.object({
+        location: locationSchema.optional().describe("Geographic search via the local database (see search_providers)."),
+        radius_miles: z.number().min(0.1).max(500).optional().describe("Coverage radius; default 30."),
         name: z.string().optional(),
         npi: z.string().optional(),
         city: z.string().optional(),
@@ -30,6 +33,8 @@ export function registerSearchFacilities(server: McpServer, ds: AmbetterDataSour
     async (args) =>
       handle(() =>
         searchFacilities(ds, {
+          location: args.location ?? null,
+          radiusMiles: args.radius_miles ?? null,
           name: args.name ?? null,
           npi: args.npi ?? null,
           city: args.city ?? null,

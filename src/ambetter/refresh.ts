@@ -8,6 +8,7 @@
  */
 import type { AmbetterDataSource } from "./data-source.js";
 import { selectShards } from "./file-selector.js";
+import type { LocationInput } from "./geo-zip.js";
 import type { FileAccess, FileError } from "../types/ambetter.js";
 
 export interface RefreshParams {
@@ -15,12 +16,39 @@ export interface RefreshParams {
   state?: string | null;
   force?: boolean;
   maxShardsPerKind?: number | null;
+  /** When set, refresh geographic coverage for this location (batched ingestion). */
+  location?: LocationInput | null;
+  radiusMiles?: number | null;
+  planId?: string | null;
+  year?: number | null;
 }
 
 export async function refreshData(
   ds: AmbetterDataSource,
   params: RefreshParams = {},
 ): Promise<Record<string, unknown>> {
+  if (params.location) {
+    const coverage = await ds.geo.ensure({
+      location: params.location,
+      radiusMiles: params.radiusMiles ?? undefined,
+      planId: params.planId ?? null,
+      year: params.year ?? null,
+      force: params.force ?? false,
+    });
+    return {
+      status: coverage.status,
+      geographic_coverage: coverage,
+      index_url: coverage.sourceIndexUrl,
+      started_at: coverage.timings ? new Date().toISOString() : undefined,
+      files_downloaded: coverage.files_downloaded ?? [],
+      bytes_downloaded: coverage.progress.bytesDownloaded,
+      cache_hits: 0,
+      errors: coverage.errors,
+      notes: coverage.message ? [coverage.message] : [],
+      cache_dir: ds.config.cacheDir,
+      data_dir: ds.config.dataDir,
+    };
+  }
   const category = params.category ?? "all";
   const force = params.force ?? false;
   const startedAt = new Date().toISOString();
@@ -112,5 +140,30 @@ export async function refreshData(
     errors,
     notes,
     cache_dir: ds.config.cacheDir,
+    data_dir: ds.config.dataDir,
+    geographic_database: await geographicStatus(ds),
+  };
+}
+
+async function geographicStatus(ds: AmbetterDataSource): Promise<Record<string, unknown>> {
+  const active = await ds.geo.active().catch(() => null);
+  if (!active) {
+    return { active: false, data_dir: ds.config.dataDir, note: "No geographic database built yet; use ensure_geographic_coverage or a location search." };
+  }
+  const counts = active.counts();
+  return {
+    active: true,
+    built_at: active.getMeta("built_at"),
+    last_refresh_at: active.getMeta("last_refresh_at"),
+    source_index_url: active.getMeta("source_index_url"),
+    providers: counts.providers,
+    facilities: counts.facilities,
+    areas: active.areas().map((a) => ({
+      label: a.locationLabel,
+      center_zip: a.centerZip,
+      radius_miles: a.radiusMiles,
+      complete: a.complete,
+      built_at: a.builtAt,
+    })),
   };
 }
