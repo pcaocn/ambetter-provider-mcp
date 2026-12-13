@@ -54,6 +54,11 @@ export class Downloader {
    * never consume a slot. */
   private activeDownloads = 0;
   private downloadWaiters: Array<() => void> = [];
+  // Instrumentation (cumulative over this Downloader's lifetime).
+  private maxActiveDownloads = 0;
+  private totalDownloadQueueWaitMs = 0;
+  private totalNetworkMs = 0;
+  private totalBytesDownloaded = 0;
 
   constructor(cache: FileCache, opts: DownloaderOptions) {
     this.cache = cache;
@@ -76,13 +81,36 @@ export class Downloader {
     this.opts.logger?.(message);
   }
 
-  private async acquireDownloadSlot(): Promise<void> {
+  /** Cumulative download instrumentation snapshot. Queue wait at the global
+   * semaphore is measured separately from actual network transfer time. */
+  getStats(): {
+    activeDownloads: number;
+    maxActiveDownloads: number;
+    totalQueueWaitMs: number;
+    totalNetworkMs: number;
+    totalBytesDownloaded: number;
+    queuedWaiters: number;
+  } {
+    return {
+      activeDownloads: this.activeDownloads,
+      maxActiveDownloads: this.maxActiveDownloads,
+      totalQueueWaitMs: this.totalDownloadQueueWaitMs,
+      totalNetworkMs: this.totalNetworkMs,
+      totalBytesDownloaded: this.totalBytesDownloaded,
+      queuedWaiters: this.downloadWaiters.length,
+    };
+  }
+
+  private async acquireDownloadSlot(): Promise<number> {
+    const waitedFrom = Date.now();
     if (this.activeDownloads < this.opts.maxConcurrentDownloads) {
       this.activeDownloads++;
-      return;
+      this.maxActiveDownloads = Math.max(this.maxActiveDownloads, this.activeDownloads);
+      return 0;
     }
     // Slot transfers directly to the woken waiter (count unchanged).
     await new Promise<void>((resolve) => this.downloadWaiters.push(resolve));
+    return Date.now() - waitedFrom;
   }
 
   private releaseDownloadSlot(): void {
@@ -186,12 +214,14 @@ export class Downloader {
     if (stale?.etag) headers["if-none-match"] = stale.etag;
     if (stale?.lastModified) headers["if-modified-since"] = stale.lastModified;
 
-    const started = Date.now();
-    await this.acquireDownloadSlot();
+    const queueWaitMs = await this.acquireDownloadSlot();
+    this.totalDownloadQueueWaitMs += queueWaitMs;
+    const started = Date.now(); // network transfer starts once the slot is held
     let fetched: Awaited<ReturnType<Downloader["beginFetch"]>>;
     try {
       fetched = await this.beginFetch(url, headers);
     } catch (err) {
+      this.totalNetworkMs += Date.now() - started;
       this.releaseDownloadSlot();
       throw err;
     }
@@ -229,6 +259,7 @@ export class Downloader {
           await handle.write(Buffer.from(value));
         }
       } catch (err) {
+        this.totalBytesDownloaded += size; // partial bytes were transferred
         await handle.close().catch(() => undefined);
         await fs.unlink(partPath).catch(() => undefined);
         throw this.asNetworkError(url, err);
@@ -261,8 +292,10 @@ export class Downloader {
           })
           .catch(() => undefined);
       }
+      this.totalBytesDownloaded += size;
       return { entry, source: "miss", bytesDownloaded: size };
     } finally {
+      this.totalNetworkMs += Date.now() - started;
       clearTimer();
       controller.abort();
       this.releaseDownloadSlot();

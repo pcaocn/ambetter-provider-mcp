@@ -24,6 +24,7 @@
  */
 import { copyFile, rename, rm } from "node:fs/promises";
 import { existsSync } from "node:fs";
+import { monitorEventLoopDelay } from "node:perf_hooks";
 
 import type { AmbetterDataSource } from "./data-source.js";
 import { GeoDatabase } from "./geo-db.js";
@@ -53,6 +54,18 @@ export function partitionJobs<T>(items: readonly T[], size: number = SHARDS_PER_
   const jobs: T[][] = [];
   for (let i = 0; i < items.length; i += size) jobs.push(items.slice(i, i + size));
   return jobs;
+}
+
+/** Decimal-MB/s throughput between two cumulative byte/time samples. */
+export function windowThroughputMBps(
+  prevBytes: number,
+  prevTimeMs: number,
+  totalBytes: number,
+  nowMs: number,
+): number {
+  const dtSec = (nowMs - prevTimeMs) / 1000;
+  if (dtSec <= 0) return 0;
+  return Math.max(0, totalBytes - prevBytes) / 1_000_000 / dtSec;
 }
 
 export interface GeoEnsureParams {
@@ -93,6 +106,15 @@ export interface CoverageProgress {
   batches: number;
   maxBatchSize: number;
   bytesDownloaded: number;
+  // Instrumentation detail (queue wait separated from actual work).
+  maxActiveDownloads: number;
+  downloadQueueWaitMs: number;
+  downloadNetworkMs: number;
+  sqliteQueueWaitMs: number;
+  sqliteTransactionMs: number;
+  maxWriterQueueDepth: number;
+  peakRssBytes: number;
+  eventLoopDelayP95Ms: number;
 }
 
 export interface CoverageResult {
@@ -121,7 +143,19 @@ export interface CoverageResult {
   progress: CoverageProgress;
   errors: FileError[];
   files_downloaded?: FileAccess[];
-  timings?: { downloadMs: number; ingestMs: number; totalMs: number };
+  timings?: {
+    downloadMs: number;
+    ingestMs: number;
+    totalMs: number;
+    queueWaitMs?: number;
+    networkMs?: number;
+    parseMs?: number;
+    sqliteQueueWaitMs?: number;
+    sqliteTransactionMs?: number;
+    peakRssBytes?: number;
+    eventLoopDelayP95Ms?: number;
+    maxActiveDownloads?: number;
+  };
   message?: string;
 }
 
@@ -290,6 +324,14 @@ export class GeoCoverageManager {
           parseMs: 0,
           ingestMs: 0,
           bytesDownloaded: 0,
+          maxActiveDownloads: 0,
+          downloadQueueWaitMs: 0,
+          downloadNetworkMs: 0,
+          sqliteQueueWaitMs: 0,
+          sqliteTransactionMs: 0,
+          maxWriterQueueDepth: 0,
+          peakRssBytes: 0,
+          eventLoopDelayP95Ms: 0,
         },
         errors: [],
         files_downloaded: [],
@@ -446,13 +488,23 @@ export class GeoCoverageManager {
     // Serialized SQLite writer (single chain): one shard transaction at a
     // time on the shared building connection. A job awaits its write before
     // parsing the next shard, bounding buffered records to one shard/job.
+    // Queue wait (enqueue -> writer start) is measured separately from the
+    // transaction execution itself (ingestMs).
     let writeChain: Promise<void> = Promise.resolve();
+    let writerPending = 0;
+    let maxWriterQueueDepth = 0;
+    let totalWriteWaitMs = 0;
     const enqueueWrite = (fn: () => void): Promise<void> => {
+      const enqueuedAt = Date.now();
       shardsWaitingWrite++;
+      writerPending++;
+      maxWriterQueueDepth = Math.max(maxWriterQueueDepth, writerPending);
       const run = writeChain.then(() => {
-        const t = Date.now();
+        totalWriteWaitMs += Date.now() - enqueuedAt;
+        writerPending--;
+        const t = performance.now();
         fn();
-        ingestMs += Date.now() - t;
+        ingestMs += performance.now() - t;
       });
       writeChain = run.then(
         () => undefined,
@@ -545,7 +597,47 @@ export class GeoCoverageManager {
       }
     };
 
-    await Promise.allSettled(jobs.map((job) => runJob(job)));
+    // Periodic build monitoring (30s): throughput window, active downloads,
+    // parsing/writer queues, raw cache size, RSS (+peak), event-loop p95.
+    // Timer and event-loop monitor are always cleaned up in the finally.
+    const eventLoopDelay = monitorEventLoopDelay({ resolution: 20 });
+    eventLoopDelay.enable();
+    let peakRssBytes = process.memoryUsage().rss;
+    const sampleRss = (): number => {
+      const rss = process.memoryUsage().rss;
+      peakRssBytes = Math.max(peakRssBytes, rss);
+      return rss;
+    };
+    let lastWindowBytes = bytesDownloaded;
+    let lastWindowAt = Date.now();
+    const monitorTimer = setInterval(() => {
+      const now = Date.now();
+      const rss = sampleRss();
+      const dlStats = this.ds.downloader.getStats();
+      const windowMBps = windowThroughputMBps(lastWindowBytes, lastWindowAt, bytesDownloaded, now);
+      const cumulativeMBps = windowThroughputMBps(0, ensureStartedAt, bytesDownloaded, now);
+      lastWindowBytes = bytesDownloaded;
+      lastWindowAt = now;
+      this.ds.log(
+        `[build monitor] elapsed=${((now - ensureStartedAt) / 1000).toFixed(0)}s ` +
+          `downloaded=${(bytesDownloaded / 1_000_000).toFixed(1)}MB window=${windowMBps.toFixed(2)}MB/s cumulative=${cumulativeMBps.toFixed(2)}MB/s ` +
+          `activeDownloads=${dlStats.activeDownloads} maxActiveDownloads=${dlStats.maxActiveDownloads} ` +
+          `parsing=${shardsParsing} waitingWrite=${shardsWaitingWrite} writerQueue=${writerPending} ` +
+          `rawCache=${(rawBytesCurrent / 1048576).toFixed(1)}MB peakRawCache=${(peakRawCacheBytes / 1048576).toFixed(1)}MB ` +
+          `rss=${(rss / 1048576).toFixed(0)}MB peakRss=${(peakRssBytes / 1048576).toFixed(0)}MB ` +
+          `eventLoopP95=${(eventLoopDelay.percentile(95) / 1e6).toFixed(1)}ms ` +
+          `committed=${shardsCommitted} failed=${shardsFailed} jobsActive=${activeJobs}/${jobs.length}`,
+      );
+    }, 30_000);
+    try {
+      await Promise.allSettled(jobs.map((job) => runJob(job)));
+    } finally {
+      clearInterval(monitorTimer);
+      sampleRss();
+      eventLoopDelay.disable();
+    }
+    const eventLoopDelayP95Ms = eventLoopDelay.percentile(95) / 1e6;
+    const dlStats = this.ds.downloader.getStats();
     await noteRawBytes();
     this.ds.log(
       `Ambetter local database ${mode}: ${center.label} ${radius}mi — ` +
@@ -592,6 +684,14 @@ export class GeoCoverageManager {
       parseMs: parseMsTotal,
       ingestMs,
       bytesDownloaded,
+      maxActiveDownloads: dlStats.maxActiveDownloads,
+      downloadQueueWaitMs: dlStats.totalQueueWaitMs,
+      downloadNetworkMs: dlStats.totalNetworkMs,
+      sqliteQueueWaitMs: totalWriteWaitMs,
+      sqliteTransactionMs: ingestMs,
+      maxWriterQueueDepth,
+      peakRssBytes,
+      eventLoopDelayP95Ms,
     };
 
     const baseResult = {
@@ -607,7 +707,19 @@ export class GeoCoverageManager {
       progress,
       errors,
       files_downloaded: filesDownloaded,
-      timings: { downloadMs, ingestMs, totalMs: Date.now() - ensureStartedAt },
+      timings: {
+        downloadMs: dlStats.totalNetworkMs,
+        ingestMs,
+        totalMs: Date.now() - ensureStartedAt,
+        queueWaitMs: dlStats.totalQueueWaitMs,
+        networkMs: dlStats.totalNetworkMs,
+        parseMs: parseMsTotal,
+        sqliteQueueWaitMs: totalWriteWaitMs,
+        sqliteTransactionMs: ingestMs,
+        peakRssBytes,
+        eventLoopDelayP95Ms,
+        maxActiveDownloads: dlStats.maxActiveDownloads,
+      },
     };
 
     if (allOk && integrity) {
@@ -813,6 +925,14 @@ export class GeoCoverageManager {
         parseMs: 0,
         ingestMs: 0,
         bytesDownloaded: 0,
+        maxActiveDownloads: 0,
+        downloadQueueWaitMs: 0,
+        downloadNetworkMs: 0,
+        sqliteQueueWaitMs: 0,
+        sqliteTransactionMs: 0,
+        maxWriterQueueDepth: 0,
+        peakRssBytes: 0,
+        eventLoopDelayP95Ms: 0,
       },
       errors: [{ url: this.ds.config.indexUrl, error: message }],
       files_downloaded: [],

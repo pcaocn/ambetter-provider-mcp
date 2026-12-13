@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const PACKAGE_VERSION = "1.1.0";
+export const PACKAGE_VERSION = "1.2.0";
 
 export const TARGET_MEMBER_PLAN_CODE = "87226TX0060015-06";
 export const TARGET_HIOS_PLAN_ID = "87226TX0060015";
@@ -124,7 +124,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AmbetterConfig
     indexUrl,
     indexTtlSeconds: parsePositiveInt(env, "AMBETTER_INDEX_TTL_SECONDS", 3 * 60 * 60),
     dataTtlSeconds: parsePositiveInt(env, "AMBETTER_DATA_TTL_SECONDS", 24 * 60 * 60),
-    maxConcurrentDownloads: parsePositiveInt(env, "AMBETTER_MAX_CONCURRENT_DOWNLOADS", 2),
+    // Global HTTP download semaphore (shared by all ingestion jobs).
+    // Distinct from the job count: jobs = ceil(shards / shardsPerJob) and all
+    // run concurrently, but at most this many network transfers are active
+    // at once. Benchmark-supported balance point (see README).
+    maxConcurrentDownloads: parsePositiveInt(env, "AMBETTER_MAX_CONCURRENT_DOWNLOADS", 4),
     requestTimeoutMs: parsePositiveInt(env, "AMBETTER_REQUEST_TIMEOUT_MS", 60_000),
     freshnessDays: parsePositiveInt(env, "AMBETTER_FRESHNESS_DAYS", DEFAULT_FRESHNESS_DAYS),
     shardsPerJob: parsePositiveInt(env, "AMBETTER_SHARDS_PER_JOB", 5),

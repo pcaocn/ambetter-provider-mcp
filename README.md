@@ -106,7 +106,7 @@ in the MCP `command` environment, but defaults are fine for most users:
 | `AMBETTER_DATA_TTL_SECONDS` | `86400` | How long (seconds) cached downloads are reused |
 | `AMBETTER_MAX_CACHE_BYTES` | `2147483648` (2 GiB) | Maximum total size of downloaded files kept; least-recently-used files are evicted beyond it (never files in use). Set `0` for no limit |
 | `AMBETTER_FRESHNESS_DAYS` | `7` | How long (days) a built local area database is trusted before refresh |
-| `AMBETTER_MAX_CONCURRENT_DOWNLOADS` | `2` | Global cap on simultaneous shard downloads across all jobs |
+| `AMBETTER_MAX_CONCURRENT_DOWNLOADS` | `4` | Global cap on simultaneous HTTP shard downloads across all jobs (jobs themselves = shards ÷ 5, all launched at once — downloads are the limited resource, and 4 measured as the best throughput/consideration balance) |
 | `AMBETTER_SHARDS_PER_JOB` | `5` | Shards per parallel ingestion job (job count = ceil(shards ÷ this)) |
 
 All data lives **inside this project** in a `data/` folder (download cache,
