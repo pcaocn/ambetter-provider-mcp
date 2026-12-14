@@ -168,7 +168,7 @@ export interface CoverageResult {
   message?: string;
 }
 
-const DEFAULT_RADIUS_MILES = 30;
+const DEFAULT_RADIUS_MILES = 20;
 
 export class GeoCoverageManager {
   private readonly ds: AmbetterDataSource;

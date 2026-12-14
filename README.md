@@ -18,7 +18,7 @@ Behind the scenes it provides six tools:
 
 | Tool | What it does |
 |---|---|
-| `ensure_geographic_coverage` | Build/refresh a persistent local database for a location (e.g. "Allen, TX", 30 miles) from Ambetter's official files |
+| `ensure_geographic_coverage` | Build/refresh a persistent local database for a location (e.g. "Allen, TX", 20 miles) from Ambetter's official files |
 | `search_providers` | Find individual providers by name, specialty, city/ZIP/state, distance, NPI, or plan — location searches use the local database |
 | `get_provider` | Full details for one provider by NPI — addresses, phone, specialties, plans |
 | `search_facilities` | Find hospitals, clinics, dental offices, and other facilities |
@@ -117,9 +117,13 @@ matter where Kilo launches the server from. To start over, delete `data/`.
 
 When you ask about a place ("cardiologists in Allen, TX"), the server:
 
-1. Resolves the location and 30-mile radius (configurable) to candidate ZIP
+1. Resolves the location and 20-mile radius (configurable) to candidate ZIP
    codes using a ZIP-centroid dataset (approximate — ZIP areas aren't exact
-   boundaries, and results say so).
+   boundaries, and results say so). A ZIP qualifies only if its centroid is
+   within the radius + buffer **and** its city's center is within the radius
+   itself — so a large neighboring city centered outside the radius (e.g.
+   Dallas, ~24 miles from Allen) is not pulled in wholesale just because its
+   edge ZIPs overlap.
 2. Checks the persistent local SQLite database: if coverage is complete and
    under 7 days old, it answers instantly.
 3. Otherwise it builds/expands coverage with parallel jobs of 5 shards each

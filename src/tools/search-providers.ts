@@ -7,7 +7,7 @@ import { handle } from "./result.js";
 import { locationSchema } from "./location-schema.js";
 
 export const searchProvidersSchema = z.object({
-  location: locationSchema.optional().describe("Geographic search: ensure local DB coverage for this location (default radius 30mi via radius_miles) and answer from SQLite. Omit for the nationwide shard scan."),
+  location: locationSchema.optional().describe("Geographic search: ensure local DB coverage for this location (default radius 20mi via radius_miles) and answer from SQLite. Omit for the nationwide shard scan."),
   name: z.string().optional(),
   npi: z.string().optional(),
   zip_code: z.string().optional(),

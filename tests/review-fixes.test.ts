@@ -24,8 +24,8 @@ import {
 const ROWS = [
   { zip: "75013", city: "Allen", state: "TX", latitude: 33.1, longitude: -96.66 },
   { zip: "75074", city: "Plano", state: "TX", latitude: 33.02, longitude: -96.7 },
-  { zip: "75099", city: "North Allen", state: "TX", latitude: 33.66, longitude: -96.66 },
-  { zip: "76000", city: "Southwest", state: "TX", latitude: 32.55, longitude: -97.0 },
+  { zip: "75099", city: "Allen", state: "TX", latitude: 33.66, longitude: -96.66 },
+  { zip: "76000", city: "Southwest", state: "TX", latitude: 32.85, longitude: -97.05 },
   { zip: "78503", city: "McAllen", state: "TX", latitude: 26.28, longitude: -98.22 },
 ];
 

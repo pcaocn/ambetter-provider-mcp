@@ -170,16 +170,41 @@ export class ZipDataset {
 
   /**
    * Candidate ZIPs intersecting a radius around a center. A ZIP qualifies
-   * when its centroid lies within radius + buffer, where
-   * buffer = max(10 mi, 15% of radius) — approximating that ZIP areas
-   * extend beyond their centroids, especially rural ones.
+   * when BOTH:
+   * - its centroid lies within radius + buffer (buffer = max(10 mi, 15% of
+   *   radius), approximating that ZIP areas extend beyond their centroids), and
+   * - its city's center (mean of that city's ZIP centroids in the dataset)
+   *   lies within the radius itself.
+   * The city-center gate prevents a large neighboring city whose center is
+   * outside the radius (e.g. Dallas at ~24mi from Allen for a 20mi search)
+   * from being pulled in wholesale just because its edge ZIPs overlap the
+   * buffered area, while cities centered inside the radius (Allen, Plano,
+   * Frisco, McKinney) are fully included.
    */
   candidates(centerLat: number, centerLon: number, radiusMiles: number): { zips: Set<string>; bufferMiles: number } {
     const bufferMiles = Math.max(10, radiusMiles * 0.15);
     const limit = radiusMiles + bufferMiles;
+    // City centers: average centroid per (city, state) over distinct ZIPs.
+    const cityAcc = new Map<string, { lat: number; lon: number; n: number }>();
+    for (const row of this.rowsByZip.values()) {
+      const key = `${row.city.trim().toLowerCase()}|${row.state}`;
+      const acc = cityAcc.get(key) ?? { lat: 0, lon: 0, n: 0 };
+      acc.lat += row.latitude;
+      acc.lon += row.longitude;
+      acc.n++;
+      cityAcc.set(key, acc);
+    }
+    const cityCenterWithin = (row: ZipRow): boolean => {
+      const acc = cityAcc.get(`${row.city.trim().toLowerCase()}|${row.state}`);
+      if (!acc) return true;
+      return haversineMiles(centerLat, centerLon, acc.lat / acc.n, acc.lon / acc.n) <= radiusMiles;
+    };
     const zips = new Set<string>();
     for (const row of this.rowsByZip.values()) {
-      if (haversineMiles(centerLat, centerLon, row.latitude, row.longitude) <= limit) {
+      if (
+        haversineMiles(centerLat, centerLon, row.latitude, row.longitude) <= limit &&
+        cityCenterWithin(row)
+      ) {
         zips.add(row.zip);
       }
     }

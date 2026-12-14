@@ -19,6 +19,25 @@ const provider = (npi: string, addresses: Array<Record<string, unknown>>) =>
     plans: [],
   });
 
+describe("candidate ZIP generation: city-center gate", () => {
+  it("excludes edge ZIPs of a city whose center is outside the radius (e.g. Dallas at 20mi from Allen)", () => {
+    const dataset = new ZipDataset([
+      { zip: "75013", city: "Allen", state: "TX", latitude: 33.1, longitude: -96.66 },
+      { zip: "75002", city: "Allen", state: "TX", latitude: 33.08, longitude: -96.65 },
+      // BigCity: one edge ZIP near Allen, one far ZIP; city center ~26mi away.
+      { zip: "75240", city: "BigCity", state: "TX", latitude: 33.0, longitude: -96.75 },
+      { zip: "75201", city: "BigCity", state: "TX", latitude: 32.5, longitude: -96.9 },
+    ]);
+    const center = dataset.resolve("Allen, TX");
+    const at20 = dataset.candidates(center.latitude, center.longitude, 20);
+    expect(at20.zips.has("75013")).toBe(true);
+    expect(at20.zips.has("75240")).toBe(false); // near edge ZIP, but BigCity center is outside 20mi
+    expect(at20.zips.has("75201")).toBe(false);
+    const at30 = dataset.candidates(center.latitude, center.longitude, 30);
+    expect(at30.zips.has("75240")).toBe(true); // BigCity center (~26mi) inside 30mi now
+  });
+});
+
 describe("geographic storage: out-of-coverage addresses are not retained", () => {
   it("keeps only candidate-ZIP addresses while retaining a multi-local-address provider", async () => {
     const doc = provider("1000000001", [

@@ -10,7 +10,7 @@ export function registerEnsureGeographicCoverage(server: McpServer, ds: Ambetter
     "ensure_geographic_coverage",
     {
       description:
-        "Ensure the persistent local geographic SQLite database covers a location (default radius 30 miles). Resolves the location to coordinates via ZIP-centroid data (approximate geography: ZIP areas are not Census ZCTAs and centroid distance is not street-address or driving distance), reuses fresh (7-day) complete coverage when available, otherwise builds/expands by downloading Ambetter shards in batches of 10, retaining only records whose ZIP falls in the candidate geographic set, then deleting each raw shard. Returns progress, retained counts, freshness, and completeness (complete/partial/unavailable). Searches with a location call this automatically.",
+        "Ensure the persistent local geographic SQLite database covers a location (default radius 20 miles). Resolves the location to coordinates via ZIP-centroid data (approximate geography: ZIP areas are not Census ZCTAs and centroid distance is not street-address or driving distance), reuses fresh (7-day) complete coverage when available, otherwise builds/expands by downloading Ambetter shards in parallel jobs of 5, retaining only records whose ZIP falls in the candidate geographic set, then deleting each raw shard. Returns progress, retained counts, freshness, and completeness (complete/partial/unavailable). Searches with a location call this automatically.",
       inputSchema: z.object({
         location: locationSchema.describe('Examples: "Allen, TX", "75013", or {city:"Allen",state:"TX"}.'),
         radius_miles: z.number().min(0.1).max(500).optional().describe("Default 30."),

@@ -14,7 +14,7 @@ export function registerSearchFacilities(server: McpServer, ds: AmbetterDataSour
         "Search facilities/groups (FACILITY and GROUP records) by name, facility_type (HOSPITAL, CLINIC, DENTAL, PHARMACY, FQHC, ...), NPI, location, or plan. A location is required by default (local geographic database; ZIP-centroid distances are approximate, not street-address or driving distance); set nationwide_opt_in=true only for an explicit nationwide scan. Completeness and cache hit/miss are always reported.",
       inputSchema: z.object({
         location: locationSchema.optional().describe("Geographic search via the local database (see search_providers)."),
-        radius_miles: z.number().min(0.1).max(500).optional().describe("Coverage radius; default 30."),
+        radius_miles: z.number().min(0.1).max(500).optional().describe("Coverage radius; default 20."),
         name: z.string().optional(),
         npi: z.string().optional(),
         city: z.string().optional(),
