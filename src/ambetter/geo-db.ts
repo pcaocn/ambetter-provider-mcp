@@ -603,14 +603,14 @@ export class GeoDatabase {
         `EXISTS (SELECT 1 FROM addresses a
            WHERE a.owner_kind = '${ownerKind}' AND a.npi = p.npi AND a.record_type = p.record_type
              AND (? IS NULL OR a.zip_code LIKE ? ESCAPE '\\')
-             AND (? IS NULL OR LOWER(COALESCE(a.city,'')) LIKE ? ESCAPE '\\')
+             AND (? IS NULL OR LOWER(TRIM(COALESCE(a.city,''))) = ?)
              AND (? IS NULL OR a.state = ?))`,
       );
       params.push(
         q.zipCode ? q.zipCode.trim().slice(0, 5) : null,
         q.zipCode ? `${escapeLike(q.zipCode.trim().slice(0, 5))}%` : null,
         q.city ? q.city.trim().toLowerCase() : null,
-        q.city ? `%${escapeLike(q.city.trim().toLowerCase())}%` : null,
+        q.city ? q.city.trim().toLowerCase() : null,
         q.state ? q.state.trim().toUpperCase() : null,
         q.state ? q.state.trim().toUpperCase() : null,
       );

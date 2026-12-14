@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const PACKAGE_VERSION = "1.2.1";
+export const PACKAGE_VERSION = "1.2.2";
 
 export const TARGET_MEMBER_PLAN_CODE = "87226TX0060015-06";
 export const TARGET_HIOS_PLAN_ID = "87226TX0060015";

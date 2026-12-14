@@ -254,7 +254,7 @@ export function recordMatches(provider: NormalizedProvider, params: SearchParams
     const ok = provider.addresses.some(
       (a) =>
         (!zipPrefix || (a.zip ?? "").startsWith(zipPrefix)) &&
-        (!cityNeedle || (a.city ?? "").toLowerCase().includes(cityNeedle)) &&
+        (!cityNeedle || (a.city ?? "").trim().toLowerCase() === cityNeedle) &&
         (!stateEq || a.state === stateEq),
     );
     if (!ok) return false;

@@ -1,0 +1,743 @@
+{
+  "allenCenter": {
+    "lat": 33.106,
+    "lon": -96.66135
+  },
+  "selected": {
+    "A": {
+      "target2027Providers": [
+        {
+          "npi": "1013979871",
+          "record_type": "INDIVIDUAL",
+          "display_name": "Tia T. Raymond",
+          "specialties_json": "[\"Pediatrics: Pediatric Cardiology\",\"Internal Medicine: Cardiovascular Disease\",\"Hospitalist\"]",
+          "shard_url": "https://api.centene.com/ambetter/reference/provider_individual_2_2_0_array.json"
+        },
+        {
+          "npi": "1003889478",
+          "record_type": "INDIVIDUAL",
+          "display_name": "Francis C. Oramalu",
+          "specialties_json": "[\"Family Medicine\"]",
+          "shard_url": "https://api.centene.com/ambetter/reference/provider_individual_4_5_0_array.json"
+        },
+        {
+          "npi": "1003813239",
+          "record_type": "INDIVIDUAL",
+          "display_name": "Iresh Kumar",
+          "specialties_json": "[\"Pediatrics\"]",
+          "shard_url": "https://api.centene.com/ambetter/reference/provider_individual_1_5_0_array.json"
+        },
+        {
+          "npi": "1003030776",
+          "record_type": "INDIVIDUAL",
+          "display_name": "Aaron Ip",
+          "specialties_json": "[\"Dentist: General Practice\"]",
+          "shard_url": "https://api.centene.com/ambetter/reference/provider_individual_4_3_0_array.json"
+        },
+        {
+          "npi": "1003001298",
+          "record_type": "INDIVIDUAL",
+          "display_name": "Kasey W. Warren",
+          "specialties_json": "[\"Optometrist\"]",
+          "shard_url": "https://api.centene.com/ambetter/reference/provider_individual_4_2_0_array.json"
+        }
+      ],
+      "sameHiosOtherYearOnly": [],
+      "otherHios2027Providers": [
+        {
+          "npi": "1003001298",
+          "record_type": "INDIVIDUAL",
+          "display_name": "Kasey W. Warren",
+          "shard_url": "https://api.centene.com/ambetter/reference/provider_individual_4_2_0_array.json"
+        },
+        {
+          "npi": "1003003609",
+          "record_type": "INDIVIDUAL",
+          "display_name": "Uma B. Pakkivenkata",
+          "shard_url": "https://api.centene.com/ambetter/reference/provider_individual_1_6_0_array.json"
+        },
+        {
+          "npi": "1003006545",
+          "record_type": "INDIVIDUAL",
+          "display_name": "Dione C. Giles",
+          "shard_url": "https://api.centene.com/ambetter/reference/provider_individual_2_4_0_array.json"
+        }
+      ],
+      "multiPlanWithTarget": [
+        {
+          "npi": "1922196096",
+          "record_type": "INDIVIDUAL",
+          "display_name": "Sreekanth R. Emani",
+          "shard_url": "https://api.centene.com/ambetter/reference/provider_individual_3_5_0_array.json",
+          "plan_rows": 416
+        },
+        {
+          "npi": "1396724662",
+          "record_type": "INDIVIDUAL",
+          "display_name": "Mark G. Cutler",
+          "shard_url": "https://api.centene.com/ambetter/reference/provider_individual_3_1_0_array.json",
+          "plan_rows": 379
+        },
+        {
+          "npi": "1568808764",
+          "record_type": "INDIVIDUAL",
+          "display_name": "Sagar Y. Patel",
+          "shard_url": "https://api.centene.com/ambetter/reference/provider_individual_1_7_0_array.json",
+          "plan_rows": 347
+        }
+      ],
+      "target2027Facilities": [
+        {
+          "npi": "1003017096",
+          "record_type": "FACILITY",
+          "display_name": "JEFFERSON DENTAL CARE",
+          "facility_types_json": "[\"DENTAL\"]",
+          "shard_url": "https://api.centene.com/ambetter/reference/provider_facility_7_3_0_array.json"
+        },
+        {
+          "npi": "1003037243",
+          "record_type": "FACILITY",
+          "display_name": "TEXAS DENTAL PROFESSIONAL",
+          "facility_types_json": "[\"DENTAL\"]",
+          "shard_url": "https://api.centene.com/ambetter/reference/provider_facility_5_6_0_array.json"
+        },
+        {
+          "npi": "1003108721",
+          "record_type": "FACILITY",
+          "display_name": "Pediatric Home Healthcare, LLC",
+          "facility_types_json": "[\"ANCILLARY\"]",
+          "shard_url": "https://api.centene.com/ambetter/reference/provider_facility_1_7_0_array.json"
+        },
+        {
+          "npi": "1003137167",
+          "record_type": "FACILITY",
+          "display_name": "North Texas Therapy and Home Care",
+          "facility_types_json": "[\"ANCILLARY\"]",
+          "shard_url": "https://api.centene.com/ambetter/reference/provider_facility_3_4_0_array.json"
+        },
+        {
+          "npi": "1003141599",
+          "record_type": "FACILITY",
+          "display_name": "CAVITY CRUSADER",
+          "facility_types_json": "[\"DENTAL\"]",
+          "shard_url": "https://api.centene.com/ambetter/reference/provider_facility_5_3_0_array.json"
+        }
+      ],
+      "facilitiesWithoutTarget": [
+        {
+          "npi": "1003005646",
+          "record_type": "GROUP",
+          "display_name": "Spine Time PA",
+          "shard_url": "https://api.centene.com/ambetter/reference/provider_facility_2_1_0_array.json"
+        },
+        {
+          "npi": "1003018516",
+          "record_type": "GROUP",
+          "display_name": "Jaspaul Bhangoo MD PA",
+          "shard_url": "https://api.centene.com/ambetter/reference/provider_facility_4_1_0_array.json"
+        },
+        {
+          "npi": "1003042177",
+          "record_type": "GROUP",
+          "display_name": "ADVANCED KIDNEY CARE OF",
+          "shard_url": "https://api.centene.com/ambetter/reference/provider_facility_6_2_0_array.json"
+        }
+      ]
+    },
+    "B": {
+      "multiTxLocations": [
+        {
+          "npi": "1003011297",
+          "record_type": "INDIVIDUAL",
+          "addr_count": 4,
+          "zip_count": 3,
+          "phone_count": 4,
+          "tx_addrs": 4,
+          "oos_addrs": 0,
+          "zips": [
+            "76104",
+            "76015",
+            "76063"
+          ],
+          "shard_url": "https://api.centene.com/ambetter/reference/provider_individual_6_1_0_array.json"
+        },
+        {
+          "npi": "1003020264",
+          "record_type": "INDIVIDUAL",
+          "addr_count": 4,
+          "zip_count": 2,
+          "phone_count": 4,
+          "tx_addrs": 4,
+          "oos_addrs": 0,
+          "zips": [
+            "75235",
+            "75390"
+          ],
+          "shard_url": "https://api.centene.com/ambetter/reference/provider_individual_4_3_0_array.json"
+        },
+        {
+          "npi": "1003041336",
+          "record_type": "INDIVIDUAL",
+          "addr_count": 3,
+          "zip_count": 3,
+          "phone_count": 3,
+          "tx_addrs": 3,
+          "oos_addrs": 0,
+          "zips": [
+            "76210",
+            "75093",
+            "75069"
+          ],
+          "shard_url": "https://api.centene.com/ambetter/reference/provider_individual_3_2_0_array.json"
+        },
+        {
+          "npi": "1003044348",
+          "record_type": "INDIVIDUAL",
+          "addr_count": 6,
+          "zip_count": 5,
+          "phone_count": 6,
+          "tx_addrs": 6,
+          "oos_addrs": 0,
+          "zips": [
+            "75069",
+            "75033",
+            "75078",
+            "75024",
+            "75390"
+          ],
+          "shard_url": "https://api.centene.com/ambetter/reference/provider_individual_4_0_0_array.json"
+        },
+        {
+          "npi": "1003127259",
+          "record_type": "INDIVIDUAL",
+          "addr_count": 7,
+          "zip_count": 4,
+          "phone_count": 7,
+          "tx_addrs": 7,
+          "oos_addrs": 0,
+          "zips": [
+            "75390",
+            "75235",
+            "76109",
+            "76104"
+          ],
+          "shard_url": "https://api.centene.com/ambetter/reference/provider_individual_4_4_0_array.json"
+        }
+      ],
+      "txAndOutOfState": [
+        {
+          "npi": "1003780370",
+          "record_type": "INDIVIDUAL",
+          "addr_count": 2,
+          "zip_count": 2,
+          "phone_count": 2,
+          "tx_addrs": 1,
+          "oos_addrs": 1,
+          "zips": [
+            "75244",
+            "65251"
+          ],
+          "shard_url": "https://api.centene.com/ambetter/reference/provider_individual_6_2_0_array.json"
+        },
+        {
+          "npi": "1013394162",
+          "record_type": "INDIVIDUAL",
+          "addr_count": 5,
+          "zip_count": 5,
+          "phone_count": 3,
+          "tx_addrs": 2,
+          "oos_addrs": 3,
+          "zips": [
+            "43551",
+            "74145",
+            "75032",
+            "75057",
+            "74104"
+          ],
+          "shard_url": "https://api.centene.com/ambetter/reference/provider_individual_5_0_0_array.json"
+        },
+        {
+          "npi": "1013570787",
+          "record_type": "INDIVIDUAL",
+          "addr_count": 2,
+          "zip_count": 2,
+          "phone_count": 2,
+          "tx_addrs": 1,
+          "oos_addrs": 1,
+          "zips": [
+            "03301",
+            "75126"
+          ],
+          "shard_url": "https://api.centene.com/ambetter/reference/provider_individual_0_2_0_array.json"
+        }
+      ],
+      "multiZip": [
+        {
+          "npi": "1003011297",
+          "record_type": "INDIVIDUAL",
+          "addr_count": 4,
+          "zip_count": 3,
+          "phone_count": 4,
+          "tx_addrs": 4,
+          "oos_addrs": 0,
+          "zips": [
+            "76104",
+            "76015",
+            "76063"
+          ],
+          "shard_url": "https://api.centene.com/ambetter/reference/provider_individual_6_1_0_array.json"
+        },
+        {
+          "npi": "1003041336",
+          "record_type": "INDIVIDUAL",
+          "addr_count": 3,
+          "zip_count": 3,
+          "phone_count": 3,
+          "tx_addrs": 3,
+          "oos_addrs": 0,
+          "zips": [
+            "76210",
+            "75093",
+            "75069"
+          ],
+          "shard_url": "https://api.centene.com/ambetter/reference/provider_individual_3_2_0_array.json"
+        },
+        {
+          "npi": "1003044348",
+          "record_type": "INDIVIDUAL",
+          "addr_count": 6,
+          "zip_count": 5,
+          "phone_count": 6,
+          "tx_addrs": 6,
+          "oos_addrs": 0,
+          "zips": [
+            "75069",
+            "75033",
+            "75078",
+            "75024",
+            "75390"
+          ],
+          "shard_url": "https://api.centene.com/ambetter/reference/provider_individual_4_0_0_array.json"
+        }
+      ],
+      "multiPhone": [
+        {
+          "npi": "1003011297",
+          "record_type": "INDIVIDUAL",
+          "addr_count": 4,
+          "zip_count": 3,
+          "phone_count": 4,
+          "tx_addrs": 4,
+          "oos_addrs": 0,
+          "zips": [
+            "76104",
+            "76015",
+            "76063"
+          ],
+          "shard_url": "https://api.centene.com/ambetter/reference/provider_individual_6_1_0_array.json"
+        },
+        {
+          "npi": "1003020264",
+          "record_type": "INDIVIDUAL",
+          "addr_count": 4,
+          "zip_count": 2,
+          "phone_count": 4,
+          "tx_addrs": 4,
+          "oos_addrs": 0,
+          "zips": [
+            "75235",
+            "75390"
+          ],
+          "shard_url": "https://api.centene.com/ambetter/reference/provider_individual_4_3_0_array.json"
+        },
+        {
+          "npi": "1003030776",
+          "record_type": "INDIVIDUAL",
+          "addr_count": 2,
+          "zip_count": 2,
+          "phone_count": 2,
+          "tx_addrs": 2,
+          "oos_addrs": 0,
+          "zips": [
+            "75051",
+            "76018"
+          ],
+          "shard_url": "https://api.centene.com/ambetter/reference/provider_individual_4_3_0_array.json"
+        }
+      ],
+      "nearBoundaryInside": [
+        {
+          "npi": "1003348004",
+          "record_type": "INDIVIDUAL",
+          "addr_count": 2,
+          "zip_count": 2,
+          "phone_count": 1,
+          "tx_addrs": 2,
+          "oos_addrs": 0,
+          "zips": [
+            "76201",
+            "75022"
+          ],
+          "minDist": 27.075395844783955,
+          "shard_url": "https://api.centene.com/ambetter/reference/provider_individual_1_0_0_array.json"
+        },
+        {
+          "npi": "1013371640",
+          "record_type": "INDIVIDUAL",
+          "addr_count": 2,
+          "zip_count": 1,
+          "phone_count": 2,
+          "tx_addrs": 2,
+          "oos_addrs": 0,
+          "zips": [
+            "76051"
+          ],
+          "minDist": 27.08716365468886,
+          "shard_url": "https://api.centene.com/ambetter/reference/provider_individual_0_1_0_array.json"
+        },
+        {
+          "npi": "1013570787",
+          "record_type": "INDIVIDUAL",
+          "addr_count": 2,
+          "zip_count": 2,
+          "phone_count": 2,
+          "tx_addrs": 1,
+          "oos_addrs": 1,
+          "zips": [
+            "03301",
+            "75126"
+          ],
+          "minDist": 27.28943424990031,
+          "shard_url": "https://api.centene.com/ambetter/reference/provider_individual_0_2_0_array.json"
+        }
+      ],
+      "bufferOnlyOutside30": [
+        {
+          "npi": "1003011297",
+          "record_type": "INDIVIDUAL",
+          "addr_count": 4,
+          "zip_count": 3,
+          "phone_count": 4,
+          "tx_addrs": 4,
+          "oos_addrs": 0,
+          "zips": [
+            "76104",
+            "76015",
+            "76063"
+          ],
+          "minDist": 39.597223371501485,
+          "shard_url": "https://api.centene.com/ambetter/reference/provider_individual_6_1_0_array.json"
+        },
+        {
+          "npi": "1003030776",
+          "record_type": "INDIVIDUAL",
+          "addr_count": 2,
+          "zip_count": 2,
+          "phone_count": 2,
+          "tx_addrs": 2,
+          "oos_addrs": 0,
+          "zips": [
+            "75051",
+            "76018"
+          ],
+          "minDist": 33.833812086692454,
+          "shard_url": "https://api.centene.com/ambetter/reference/provider_individual_4_3_0_array.json"
+        },
+        {
+          "npi": "1003077355",
+          "record_type": "INDIVIDUAL",
+          "addr_count": 2,
+          "zip_count": 1,
+          "phone_count": 2,
+          "tx_addrs": 2,
+          "oos_addrs": 0,
+          "zips": [
+            "76012"
+          ],
+          "minDist": 36.67917806980133,
+          "shard_url": "https://api.centene.com/ambetter/reference/provider_individual_5_7_0_array.json"
+        }
+      ],
+      "facilitiesMultiAddress": [
+        {
+          "npi": "1003017096",
+          "record_type": "FACILITY",
+          "addr_count": 58,
+          "zip_count": 55,
+          "phone_count": 52,
+          "tx_addrs": 58,
+          "oos_addrs": 0,
+          "zips": [
+            "78218",
+            "75211",
+            "76053",
+            "75217",
+            "77502",
+            "75227",
+            "75041",
+            "78221",
+            "75228",
+            "77038",
+            "78220",
+            "77076",
+            "77520",
+            "78744",
+            "77096",
+            "75038",
+            "77433",
+            "75116",
+            "77449",
+            "77450",
+            "76115",
+            "76010",
+            "76148",
+            "78251",
+            "75240",
+            "75006",
+            "77034",
+            "77081",
+            "75214",
+            "78753",
+            "75043",
+            "75067",
+            "76002",
+            "77020",
+            "75042",
+            "77373",
+            "77011",
+            "77039",
+            "77587",
+            "77009",
+            "78247",
+            "76133",
+            "75060",
+            "75206",
+            "77023",
+            "76111",
+            "77536",
+            "78227",
+            "75074",
+            "77095",
+            "75051",
+            "76110",
+            "75234",
+            "77036",
+            "77015"
+          ],
+          "shard_url": "https://api.centene.com/ambetter/reference/provider_facility_7_3_0_array.json"
+        },
+        {
+          "npi": "1003037243",
+          "record_type": "FACILITY",
+          "addr_count": 3,
+          "zip_count": 3,
+          "phone_count": 3,
+          "tx_addrs": 3,
+          "oos_addrs": 0,
+          "zips": [
+            "77008",
+            "77450",
+            "75205"
+          ],
+          "shard_url": "https://api.centene.com/ambetter/reference/provider_facility_5_6_0_array.json"
+        },
+        {
+          "npi": "1003049032",
+          "record_type": "GROUP",
+          "addr_count": 5,
+          "zip_count": 2,
+          "phone_count": 1,
+          "tx_addrs": 5,
+          "oos_addrs": 0,
+          "zips": [
+            "76234",
+            "76177"
+          ],
+          "shard_url": "https://api.centene.com/ambetter/reference/provider_facility_7_1_0_array.json"
+        }
+      ],
+      "candidateZipNoAddresses": [
+        {
+          "zip": "75011"
+        },
+        {
+          "zip": "75014"
+        },
+        {
+          "zip": "75015"
+        }
+      ]
+    },
+    "C": {
+      "dbSubstringCounts": {
+        "cardiology": 158,
+        "cardiologist": 0,
+        "internal medicine": 1982,
+        "family medicine": 754,
+        "pediatrics": 776,
+        "pediatric cardiology": 55,
+        "ob/gyn": 7,
+        "obstetrics & gynecology": 390,
+        "obgyn": 0,
+        "gynecology": 390
+      },
+      "exactSpecialtyEntries": [
+        {
+          "specialty": "Internal Medicine",
+          "n": 1114
+        },
+        {
+          "specialty": "Family Medicine",
+          "n": 738
+        },
+        {
+          "specialty": "Obstetrics & Gynecology",
+          "n": 351
+        },
+        {
+          "specialty": "Pediatrics",
+          "n": 322
+        },
+        {
+          "specialty": "Nurse Practitioner: Pediatrics",
+          "n": 164
+        },
+        {
+          "specialty": "Internal Medicine: Interventional Cardiology",
+          "n": 97
+        },
+        {
+          "specialty": "Pediatrics: Neonatal-Perinatal Medicine",
+          "n": 93
+        },
+        {
+          "specialty": "Pediatrics: Pediatric Cardiology",
+          "n": 55
+        },
+        {
+          "specialty": "Pediatrics: Pediatric Critical Care Medicine",
+          "n": 45
+        },
+        {
+          "specialty": "Pediatrics: Pediatric Gastroenterology",
+          "n": 35
+        },
+        {
+          "specialty": "Pediatrics: Pediatric Hematology-Oncology",
+          "n": 27
+        },
+        {
+          "specialty": "Nurse Practitioner: Pediatrics, Critical Care",
+          "n": 24
+        },
+        {
+          "specialty": "Dentist: Pediatric Dentistry",
+          "n": 23
+        },
+        {
+          "specialty": "Pediatrics: Pediatric Emergency Medicine",
+          "n": 19
+        },
+        {
+          "specialty": "Surgery: Pediatric Surgery",
+          "n": 16
+        },
+        {
+          "specialty": "Pediatrics: Pediatric Endocrinology",
+          "n": 16
+        },
+        {
+          "specialty": "Orthopaedic Surgery: Pediatric Orthopaedic Surgery",
+          "n": 14
+        },
+        {
+          "specialty": "Pediatrics: Pediatric Pulmonology",
+          "n": 11
+        },
+        {
+          "specialty": "Pediatrics: Sports Medicine",
+          "n": 10
+        },
+        {
+          "specialty": "Otolaryngology: Pediatric Otolaryngology",
+          "n": 10
+        },
+        {
+          "specialty": "Radiology: Pediatric Radiology",
+          "n": 9
+        },
+        {
+          "specialty": "Physical Medicine & Rehabilitation: Pediatric Rehabilitation Medicine",
+          "n": 8
+        },
+        {
+          "specialty": "Pediatrics: Pediatric Rheumatology",
+          "n": 8
+        },
+        {
+          "specialty": "Pediatrics: Pediatric Nephrology",
+          "n": 8
+        },
+        {
+          "specialty": "Pediatrics: Pediatric Infectious Diseases",
+          "n": 7
+        }
+      ],
+      "multiSpecialtyProviders": [
+        {
+          "npi": "1588770804",
+          "record_type": "INDIVIDUAL",
+          "display_name": "Paula H. Gillman",
+          "specialties_json": "[\"Nurse Practitioner\",\"Nurse Practitioner: Family\",\"Nurse Practitioner: Gerontology\",\"Family Medicine\",\"Nurse Practitioner: Adult Health\"]",
+          "shard_url": "https://api.centene.com/ambetter/reference/provider_individual_4_3_0_array.json"
+        },
+        {
+          "npi": "1144232380",
+          "record_type": "INDIVIDUAL",
+          "display_name": "Mary C. Okafor",
+          "specialties_json": "[\"Counselor: School\",\"Marriage & Family Therapist\",\"Counselor: Mental Health\",\"Counselor\",\"Counselor: Professional\"]",
+          "shard_url": "https://api.centene.com/ambetter/reference/provider_individual_4_5_0_array.json"
+        },
+        {
+          "npi": "1427322692",
+          "record_type": "INDIVIDUAL",
+          "display_name": "Aleksandr Zverinskiy",
+          "specialties_json": "[\"Psychiatry & Neurology: Addiction Medicine\",\"Preventive Medicine: Addiction Medicine\",\"Psychiatry & Neurology: Child & Adolescent Psychiatry\",\"Psychiatry & Neurology: Psychosomatic Medicine\",\"Psychiatry & Neurology: Psychiatry\"]",
+          "shard_url": "https://api.centene.com/ambetter/reference/provider_individual_6_5_0_array.json"
+        }
+      ]
+    }
+  },
+  "uniqueShardUrls": [
+    "https://api.centene.com/ambetter/reference/provider_individual_2_2_0_array.json",
+    "https://api.centene.com/ambetter/reference/provider_individual_4_5_0_array.json",
+    "https://api.centene.com/ambetter/reference/provider_individual_1_5_0_array.json",
+    "https://api.centene.com/ambetter/reference/provider_individual_4_3_0_array.json",
+    "https://api.centene.com/ambetter/reference/provider_individual_4_2_0_array.json",
+    "https://api.centene.com/ambetter/reference/provider_individual_1_6_0_array.json",
+    "https://api.centene.com/ambetter/reference/provider_individual_2_4_0_array.json",
+    "https://api.centene.com/ambetter/reference/provider_individual_3_5_0_array.json",
+    "https://api.centene.com/ambetter/reference/provider_individual_3_1_0_array.json",
+    "https://api.centene.com/ambetter/reference/provider_individual_1_7_0_array.json",
+    "https://api.centene.com/ambetter/reference/provider_facility_7_3_0_array.json",
+    "https://api.centene.com/ambetter/reference/provider_facility_5_6_0_array.json",
+    "https://api.centene.com/ambetter/reference/provider_facility_1_7_0_array.json",
+    "https://api.centene.com/ambetter/reference/provider_facility_3_4_0_array.json",
+    "https://api.centene.com/ambetter/reference/provider_facility_5_3_0_array.json",
+    "https://api.centene.com/ambetter/reference/provider_facility_2_1_0_array.json",
+    "https://api.centene.com/ambetter/reference/provider_facility_4_1_0_array.json",
+    "https://api.centene.com/ambetter/reference/provider_facility_6_2_0_array.json",
+    "https://api.centene.com/ambetter/reference/provider_individual_6_1_0_array.json",
+    "https://api.centene.com/ambetter/reference/provider_individual_3_2_0_array.json",
+    "https://api.centene.com/ambetter/reference/provider_individual_4_0_0_array.json",
+    "https://api.centene.com/ambetter/reference/provider_individual_4_4_0_array.json",
+    "https://api.centene.com/ambetter/reference/provider_individual_6_2_0_array.json",
+    "https://api.centene.com/ambetter/reference/provider_individual_5_0_0_array.json",
+    "https://api.centene.com/ambetter/reference/provider_individual_0_2_0_array.json",
+    "https://api.centene.com/ambetter/reference/provider_individual_1_0_0_array.json",
+    "https://api.centene.com/ambetter/reference/provider_individual_0_1_0_array.json",
+    "https://api.centene.com/ambetter/reference/provider_individual_5_7_0_array.json",
+    "https://api.centene.com/ambetter/reference/provider_facility_7_1_0_array.json",
+    "https://api.centene.com/ambetter/reference/provider_individual_6_5_0_array.json"
+  ]
+}
