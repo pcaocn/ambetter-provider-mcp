@@ -265,6 +265,16 @@ export function recordMatches(provider: NormalizedProvider, params: SearchParams
   return true;
 }
 
+/** Return a provider view restricted to exact-city addresses (case-insensitive). */
+export function filterExactCity(provider: NormalizedProvider, city: string | null | undefined): NormalizedProvider {
+  const needle = city?.trim().toLowerCase();
+  if (!needle) return provider;
+  return {
+    ...provider,
+    addresses: provider.addresses.filter((a) => (a.city ?? "").trim().toLowerCase() === needle),
+  };
+}
+
 export function planToJson(p: PlanParticipation): Record<string, unknown> {
   return { plan_id: p.planId, plan_id_type: p.planIdType, network_tier: p.networkTier, years: p.years };
 }
@@ -658,15 +668,16 @@ async function executeSearchInner(
     (rec) => {
     const p = rec.provider;
     if (!recordMatches(p, params, requestedHios)) return;
-    const distance = computeDistance(p, params);
+    const outProvider = filterExactCity(p, params.city);
+    const distance = computeDistance(outProvider, params);
     if (radiusActive && distance?.within_radius === false) return;
     const matchedEntries = p.plans.filter(
       (pl) => requestedHios && pl.planId === requestedHios && (params.year == null || pl.years.includes(params.year)),
     );
     const assessment = participationAssessment(p.plans, requestedHios, params.year ?? null, params.planId);
     matches.push({
-      ...providerToJson(p, rec.sourceUrl, rec.downloadedAt),
-      addresses: addressesToJson(p, rec.sourceUrl),
+      ...providerToJson(outProvider, rec.sourceUrl, rec.downloadedAt),
+      addresses: addressesToJson(outProvider, rec.sourceUrl),
       // Trimmed payload: only the matched plan entry. Full plans[] is
       // available via get_provider for a specific NPI.
       plans: matchedEntries.map(planToJson),
@@ -675,7 +686,7 @@ async function executeSearchInner(
       plan_ids_count: new Set(p.plans.map((pl) => pl.planId)).size,
       plan_participation: assessment,
       distance,
-      missing_fields: missingFields(p),
+      missing_fields: missingFields(outProvider),
     });
   });
 

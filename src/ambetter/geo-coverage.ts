@@ -573,8 +573,14 @@ export class GeoCoverageManager {
           for await (const raw of streamJsonArray(res.entry.filePath)) {
             const prov = normalizeProvider(raw, item.kind);
             if (!prov) continue;
-            const inArea = prov.addresses.some((a) => a.zip && retainZips.has(a.zip.slice(0, 5)));
-            if (inArea) retained.push(prov);
+            // Retain only geographically relevant addresses (candidate/covered
+            // ZIPs). The provider survives if it has at least one relevant
+            // address; unrelated secondary addresses (e.g. out-of-area or
+            // ZIP variants outside coverage) are not stored.
+            const localAddresses = prov.addresses.filter(
+              (a) => a.zip && retainZips.has(a.zip.slice(0, 5)),
+            );
+            if (localAddresses.length > 0) retained.push({ ...prov, addresses: localAddresses });
           }
         } finally {
           parseMsTotal += Date.now() - tParse;

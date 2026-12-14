@@ -17,6 +17,7 @@ import { normalizeHios } from "./manifest.js";
 import { missingFields } from "./normalize.js";
 import {
   addressesToJson,
+  filterExactCity,
   participationAssessment,
   planToJson,
   providerToJson,
@@ -240,7 +241,8 @@ export async function geoSearch(
   const matches: Record<string, unknown>[] = [];
   for (const p of rows) {
     if (!recordMatches(p, params, requestedHios)) continue;
-    const distance = geoDistance(p, center.centerLat, center.centerLon, center.centerZip, dataset, effectiveRadius);
+    const outProvider = filterExactCity(p, params.city);
+    const distance = geoDistance(outProvider, center.centerLat, center.centerLon, center.centerZip, dataset, effectiveRadius);
     if (distance.within_radius === false) continue;
     const prov = active.provenanceOf(kind, p.npi, p.recordType);
     const sourceUrl = prov?.shardUrl ?? "";
@@ -249,15 +251,15 @@ export async function geoSearch(
       (pl) => requestedHios && pl.planId === requestedHios && (params.year == null || pl.years.includes(params.year)),
     );
     matches.push({
-      ...providerToJson(p, sourceUrl, downloadedAt),
-      addresses: addressesToJson(p, sourceUrl),
+      ...providerToJson(outProvider, sourceUrl, downloadedAt),
+      addresses: addressesToJson(outProvider, sourceUrl),
       plans: matchedEntries.map(planToJson),
       matched_plan: matchedEntries.length > 0 ? planToJson(matchedEntries[0]!) : null,
       plan_entry_count: p.plans.length,
       plan_ids_count: new Set(p.plans.map((pl) => pl.planId)).size,
       plan_participation: participationAssessment(p.plans, requestedHios, params.year ?? null, params.planId),
       distance,
-      missing_fields: missingFields(p),
+      missing_fields: missingFields(outProvider),
     });
   }
   matches.sort((a, b) => String(a.display_name ?? "").localeCompare(String(b.display_name ?? "")));
