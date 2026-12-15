@@ -12,3 +12,5 @@ coverage/
 # Exported files (regenerable via export_providers)
 *.csv
 *.xlsx
+
+/test-results/
