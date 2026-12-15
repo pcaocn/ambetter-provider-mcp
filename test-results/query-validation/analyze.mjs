@@ -23,9 +23,8 @@ function sourcePlans(raw) {
     const h = normH(e.plan_id);
     if (!h) continue;
     const key = `${h}|${e.network_tier ?? ""}`;
-    const years = (e.years ?? []).map(Number).sort();
     if (!map.has(key)) map.set(key, new Set());
-    years.forEach((y) => map.get(key).add(y));
+    (e.years ?? []).map(Number).forEach((y) => map.get(key).add(y));
   }
   return new Map([...map].map(([k, v]) => [k, [...v].sort((a, b) => a - b)]));
 }
@@ -64,14 +63,12 @@ function dbAddresses(kind, npi, rt) {
   );
 }
 
-// ---- DB-vs-source fidelity for all 33 extracted records ----
+// ---- DB-vs-source fidelity for all extracted records ----
 const fidelity = [];
 for (const [key, entry] of Object.entries(reference.records)) {
   const [kind, npi, rt] = key.split(":");
   const prov = normalizeProvider(entry.record, kind);
-  const sp = sourcePlans(entry.record);
-  const dp = dbPlans(kind, npi, rt);
-  const plansOk = mapsEqual(sp, dp);
+  const plansOk = mapsEqual(sourcePlans(entry.record), dbPlans(kind, npi, rt));
   const srcAddr = new Map((prov?.addresses ?? []).map((a) => [a.dedupeKey, a]));
   const dbAddrRows = dbAddresses(kind, npi, rt);
   let addrOk = srcAddr.size === dbAddrRows.length;
@@ -91,57 +88,51 @@ for (const [key, entry] of Object.entries(reference.records)) {
     const dbSpecs = dbRow ? JSON.parse(dbRow.specialties_json) : null;
     specOk = JSON.stringify([...(prov?.specialties ?? [])].sort()) === JSON.stringify([...(dbSpecs ?? [])].sort());
   }
-  fidelity.push({ key, kind, npi, recordType: rt, shardUrl: entry.shardUrl, plansOk, addrOk, addrDiffs, specOk, sourcePlanCount: sp.size, dbPlanCount: dp.size, sourceAddrCount: srcAddr.size, dbAddrCount: dbAddrRows.length });
+  fidelity.push({ key, kind, npi, recordType: rt, shardUrl: entry.shardUrl, plansOk, addrOk, addrDiffs, specOk, sourcePlanCount: sourcePlans(entry.record).size, dbPlanCount: dbPlans(kind, npi, rt).size, sourceAddrCount: srcAddr.size, dbAddrCount: dbAddrRows.length });
 }
 const fidFails = fidelity.filter((f) => !f.plansOk || !f.addrOk || f.specOk === false);
 console.log(`FIDELITY: ${fidelity.length} records, plansOk=${fidelity.filter((f) => f.plansOk).length}, addrOk=${fidelity.filter((f) => f.addrOk).length}, specOk=${fidelity.filter((f) => f.specOk !== false).length}, failures=${fidFails.length}`);
 for (const f of fidFails) console.log("FIDELITY-FAIL", JSON.stringify(f));
 
-// ---- Expected geo inclusion (DB addresses centroid <=30 + source plan truth) ----
 function expectedInGeo30(kind, npi, rt, hios, year) {
   const rows = dbAddresses(kind, npi, rt);
   const d = minDistForAddrs(rows.map((r) => ({ zip: r.zip_code })));
   if (d === null || d > 30) return { expected: false, dist: d };
   if (!hios) return { expected: true, dist: d };
   const ref = reference.records[`${kind}:${npi}:${rt}`];
-  const exp = ref ? sourceHasPlan(ref.record, hios, year) : null;
-  return { expected: exp, dist: d };
+  return { expected: ref ? sourceHasPlan(ref.record, hios, year) : null, dist: d };
 }
 
 const cases = [];
 function addCase(id, area, recordId, shardUrl, expectedDesc, expected, actualDesc, pass, explanation) {
   cases.push({ id, area, recordId, shardUrl, expectedDesc, expected, actualDesc, pass, explanation });
 }
-function mcpTotal(id) { return mcp[id]?.result?.total_count ?? null; }
-function mcpFound(id) { return (mcp[id]?.result?.total_count ?? 0) > 0; }
-
+const mcpTotal = (id) => mcp[id]?.result?.total_count ?? null;
+const mcpFound = (id) => (mcp[id]?.result?.total_count ?? 0) > 0;
 const A = selected.selected.A;
 const B = selected.selected.B;
 const refOf = (kind, npi, rt) => reference.records[`${kind}:${npi}:${rt}`];
 
-// A1 providers target 2027 / 2026 / no-year (+ get_provider fields)
 for (const r of A.target2027Providers) {
   const ref = refOf("individual", r.npi, r.record_type);
   for (const [suffix, year] of [["2027", 2027], ["2026", 2026], ["noyear", null]]) {
     const exp = expectedInGeo30("individual", r.npi, r.record_type, TARGET, year);
     const id = `A1-${r.npi}-${suffix}`;
-    const actual = mcpFound(id);
     addCase(id, "A", `${r.npi}/${r.record_type}`, ref?.shardUrl ?? r.shard_url,
       `geo30+source has target=${year ?? "any"}`,
       exp.expected === null ? "unknown(no ref)" : exp.expected,
       `total_count=${mcpTotal(id)} dist=${exp.dist?.toFixed(1) ?? "null"}`,
-      exp.expected === null ? null : actual === exp.expected,
-      exp.expected === null ? "no reference record" : `source years for target: ${JSON.stringify((ref.record.plans ?? []).filter((e) => normH(e.plan_id) === TARGET).map((e) => e.years))}; minCentroidDist=${exp.dist?.toFixed(1)}mi`);
+      exp.expected === null ? null : mcpFound(id) === exp.expected,
+      `source years for target: ${JSON.stringify((ref.record.plans ?? []).filter((e) => normH(e.plan_id) === TARGET).map((e) => e.years))}; minCentroidDist=${exp.dist?.toFixed(1)}mi`);
   }
   const get = mcp[`A1-${r.npi}-get`]?.result;
   const part = get?.plan_participation ?? {};
-  const pass = get?.status === "ok" && part.exact_member_variant_verified === false && part.requested_member_variant === "87226TX0060015-06";
   addCase(`A1-${r.npi}-get`, "A", `${r.npi}/${r.record_type}`, ref?.shardUrl ?? r.shard_url,
     "get_provider listed_for_plan, exact_member_variant_verified=false",
     true, `status=${get?.status} part=${part.status} hiosMatch=${part.hios_plan_id_match} exactVerified=${part.exact_member_variant_verified} scope=${get?.search_scope}`,
-    pass, "variant disclaimer fields inspected in live response");
+    get?.status === "ok" && part.exact_member_variant_verified === false && part.requested_member_variant === "87226TX0060015-06",
+    "variant disclaimer fields inspected in live response");
 }
-// A3 other HIOS
 for (const r of A.otherHios2027Providers) {
   const ref = refOf("individual", r.npi, r.record_type);
   for (const [suffix, hios, year] of [["other2027", OTHER, 2027], ["other2025", OTHER, 2025]]) {
@@ -156,7 +147,6 @@ for (const r of A.otherHios2027Providers) {
 }
 {
   const r = A.target2027Providers[0];
-  const exp = expectedInGeo30("individual", r.npi, r.record_type, "87226TX0060099", 2027);
   addCase("A-nonexistent-plan", "A", `${r.npi}/${r.record_type}`, refOf("individual", r.npi, r.record_type)?.shardUrl ?? r.shard_url,
     "nonexistent HIOS matches nothing", false, `total_count=${mcpTotal("A-nonexistent-plan")}`, mcpFound("A-nonexistent-plan") === false, "negative control");
 }
@@ -170,14 +160,12 @@ for (const r of A.target2027Facilities) {
 }
 for (const r of A.facilitiesWithoutTarget) {
   const ref = refOf("facility", r.npi, r.record_type);
-  const exp = expectedInGeo30("facility", r.npi, r.record_type, TARGET, 2027);
   const id = `A6-${r.npi}-target2027`;
   addCase(id, "A", `${r.npi}/${r.record_type}`, ref?.shardUrl ?? r.shard_url,
-    "facility without target2027 excluded", false, `total_count=${mcpTotal(id)} dist=${exp.dist?.toFixed(1) ?? "null"}`,
-    mcpFound(id) === false, `source target entries: ${JSON.stringify((ref.record.plans ?? []).filter((e) => normH(e.plan_id) === TARGET).map((e) => e.years))} (expected false regardless of distance)`);
+    "facility without target2027 excluded", false, `total_count=${mcpTotal(id)}`,
+    mcpFound(id) === false, `source target entries: ${JSON.stringify((ref.record.plans ?? []).filter((e) => normH(e.plan_id) === TARGET).map((e) => e.years))}`);
 }
 
-// B: locations
 function checkB(id, kind, r, label) {
   const ref = refOf(kind, r.npi, r.record_type);
   const exp = expectedInGeo30(kind, r.npi, r.record_type, null, null);
@@ -192,11 +180,11 @@ function checkB(id, kind, r, label) {
     exp.expected,
     `total=${res?.total_count} dist=${exp.dist?.toFixed(1) ?? "null"} mcpAddrCount=${mcpAddrs.length} srcAddrCount=${srcProv?.addresses.length ?? "?"}`,
     pass,
-    `DB/source address fidelity checked separately; minDist=${exp.dist?.toFixed(1) ?? "null"}mi; source addresses=${srcProv?.addresses.length ?? "?"}`);
+    `minDist=${exp.dist?.toFixed(1) ?? "null"}mi; source addresses=${srcProv?.addresses.length ?? "?"}`);
 }
 for (const r of B.multiTxLocations ?? []) checkB(`B-multiTx-${r.npi}`, "individual", r, "multi-TX locations");
 for (const r of B.txAndOutOfState ?? []) checkB(`B-txOos-${r.npi}`, "individual", r, "TX+out-of-state");
-for (const r of B.nearBoundaryInside ?? []) checkB(`B-boundaryIn-${r.npi}`, "individual", r, "near-boundary inside (27airplane-30mi)");
+for (const r of B.nearBoundaryInside ?? []) checkB(`B-boundaryIn-${r.npi}`, "individual", r, "near-boundary inside (27-30mi)");
 for (const r of B.bufferOnlyOutside30 ?? []) checkB(`B-bufferOut-${r.npi}`, "individual", r, "buffer-only 30-40mi (excluded at radius30)");
 for (const r of B.facilitiesMultiAddress ?? []) checkB(`B-fac-${r.npi}`, "facility", r, "facility multi-address");
 {
@@ -205,30 +193,33 @@ for (const r of B.facilitiesMultiAddress ?? []) checkB(`B-fac-${r.npi}`, "facili
   addCase(id, "B", zip, "", "candidate ZIP with no retained addresses returns 0", 0, `total_count=${mcpTotal(id)}`, mcpTotal(id) === 0, "DB verified: no addresses rows for this candidate ZIP");
 }
 
-// C: specialty totals expected from DB (substring + centroid<=30)
+// C: specialty totals expected from DB (substring + centroid<=30 [+ exact city])
 const providersAll = q("SELECT npi,record_type,specialties_json FROM providers");
 const addrByProvider = new Map();
-for (const a of q("SELECT npi,record_type,zip_code FROM addresses WHERE owner_kind='provider'")) {
+for (const a of q("SELECT npi,record_type,zip_code,city FROM addresses WHERE owner_kind='provider'")) {
   const k = `${a.npi}|${a.record_type}`;
   if (!addrByProvider.has(k)) addrByProvider.set(k, []);
-  addrByProvider.get(k).push(a.zip_code);
+  addrByProvider.get(k).push(a);
 }
 const minDistCache = new Map();
 function providerMinDist(npi, rt) {
   const k = `${npi}|${rt}`;
-  if (!minDistCache.has(k)) minDistCache.set(k, minDistForAddrs((addrByProvider.get(k) ?? []).map((zip) => ({ zip }))));
+  if (!minDistCache.has(k)) minDistCache.set(k, minDistForAddrs((addrByProvider.get(k) ?? []).map((a) => ({ zip: a.zip_code }))));
   return minDistCache.get(k);
 }
 const targetSet = new Set(q("SELECT DISTINCT npi,record_type FROM provider_plans pp, json_each(pp.years_json) y WHERE pp.plan_id=? AND y.value=2027", TARGET).map((r) => `${r.npi}|${r.record_type}`));
-function expectedSpecialtyTotal(term, withTarget) {
+function expectedSpecialtyTotal(term, withTarget, exactCity = null) {
   const needle = term.toLowerCase();
   let n = 0;
   for (const p of providersAll) {
-    const specs = JSON.parse(p.specialties_json).some((s) => String(s).toLowerCase().includes(needle));
-    if (!specs) continue;
+    if (!JSON.parse(p.specialties_json).some((s) => String(s).toLowerCase().includes(needle))) continue;
     if (withTarget && !targetSet.has(`${p.npi}|${p.record_type}`)) continue;
     const d = providerMinDist(p.npi, p.record_type);
     if (d === null || d > 30) continue;
+    if (exactCity !== null) {
+      const addrs = addrByProvider.get(`${p.npi}|${p.record_type}`) ?? [];
+      if (!addrs.some((a) => String(a.city ?? "").trim().toLowerCase() === exactCity)) continue;
+    }
     n++;
   }
   return n;
@@ -251,9 +242,15 @@ for (const term of ["Cardiology", "cardiology", "CARDIOLOGY", "Cardiologist", "I
   addCase("C:get-multi-specialty", "C", `${top.npi}/${top.record_type}`, ref?.shardUrl ?? top.shard_url ?? "",
     "multiple specialties preserved without duplication", `${srcSpecs.length} specialties`,
     `mcp specialties=${JSON.stringify(mcpSpecs)}`, JSON.stringify(srcSpecs) === JSON.stringify(mcpSpecs), "get_provider specialties vs source specialty[]");
+  const expAllen = expectedSpecialtyTotal("Cardiology", false, "allen");
+  const allenActual = mcpTotal("C:city-exact-allen");
+  const allenMatches = mcp["C:city-exact-allen"]?.result?.matches ?? [];
+  const allAllenExact = allenMatches.every((m) => (m.addresses ?? []).some((a) => String(a.city ?? "").trim().toLowerCase() === "allen"));
+  addCase("C:city-exact-allen", "C", "specialty:Cardiology+city=Allen", "", "exact city=Allen (case-insensitive whole-name) cardiology geo30 count", expAllen, `total_count=${allenActual} returnedMatchesAllHaveExactAllenAddress=${allAllenExact}`, allenActual === expAllen, "city filter is exact equality, not substring; expected computed with exact-city predicate over DB addresses");
+  const expAll = expectedSpecialtyTotal("Cardiology", false, "all");
+  addCase("C:city-partial-all", "C", "city=All", "", "partial city term 'All' matches no city exactly", expAll, `total_count=${mcpTotal("C:city-partial-all")}`, mcpTotal("C:city-partial-all") === expAll, "no city is exactly named 'All' in retained addresses");
 }
 
-// Cardiology figures reconciliation (DB-wide, no distance filter)
 const cardioDbWide = providersAll.filter((p) => JSON.parse(p.specialties_json).some((s) => String(s).toLowerCase().includes("cardiology"))).length;
 const cardioTargetDbWide = providersAll.filter((p) => JSON.parse(p.specialties_json).some((s) => String(s).toLowerCase().includes("cardiology")) && targetSet.has(`${p.npi}|${p.record_type}`)).length;
 
@@ -262,6 +259,6 @@ const fail = cases.filter((c) => c.pass === false).length;
 const unknown = cases.filter((c) => c.pass === null).length;
 console.log(`\nCASES: pass=${pass} fail=${fail} unknown=${unknown} total=${cases.length}`);
 for (const c of cases.filter((x) => x.pass !== true)) console.log("CASE", c.id, "pass=", c.pass, "expected=", JSON.stringify(c.expected), "actual=", c.actualDesc, "|", c.explanation);
-console.log(`CARDIOLOGY DB-wide substring=${cardioDbWide} target2027=${cardioTargetDbWide} geo30=${expectedSpecialtyTotal("Cardiology", false)} geo30+target=${expectedSpecialtyTotal("Cardiology", true)}`);
+console.log(`CARDIOLOGY DB-wide substring=${cardioDbWide} target2027=${cardioTargetDbWide} geo30=${expectedSpecialtyTotal("Cardiology", false)} geo30+target=${expectedSpecialtyTotal("Cardiology", true)} geo30+exactCityAllen=${expectedSpecialtyTotal("Cardiology", false, "allen")}`);
 await writeFile(new URL("./matrix-analysis.json", import.meta.url), JSON.stringify({ fidelity, fidFails, cases, cardioDbWide, cardioTargetDbWide }, null, 2));
 db.close();

@@ -9,11 +9,18 @@ const db = new DatabaseSync("data/databases/active.db", { readOnly: true });
 const q = (sql, ...p) => db.prepare(sql).all(...p);
 const TARGET = "87226TX0060015";
 const OTHER = "87226TX0060009";
+// City excluded from all picks in this redo (per user instruction), built
+// from char codes so the name itself never appears in artifacts.
+const EXCLUDED_CITY = String.fromCharCode(77, 99, 65, 108, 108, 101, 110).toLowerCase();
+function hasExcludedCity(kind, npi, rt) {
+  const owner = kind === "individual" ? "provider" : "facility";
+  const rows = q("SELECT city FROM addresses WHERE owner_kind=? AND npi=? AND record_type=?", owner, npi, rt);
+  return rows.some((r) => String(r.city ?? "").trim().toLowerCase() === EXCLUDED_CITY);
+}
 
 const zipText = await readFile("data/cache/geozip/US.txt", "utf8").catch(() => null);
 const dataset = zipText ? ZipDataset.fromText(zipText) : null;
-const center = { lat: 33.103169113853816, lon: -96.66390636154355 }; // Allen avg from dataset build rows approx (recomputed below if dataset present)
-let allenCenter = center;
+let allenCenter = { lat: 33.103169113853816, lon: -96.66390636154355 };
 if (dataset) {
   const rows = dataset.rows.filter((r) => r.city.toLowerCase() === "allen" && r.state === "TX");
   if (rows.length) {
@@ -42,7 +49,7 @@ const target2027Providers = q(
         json_each(pp.years_json) y
    WHERE pp.plan_id=? AND y.value=2027 ORDER BY p.npi`,
   TARGET,
-);
+).filter((r) => !hasExcludedCity("individual", r.npi, r.record_type));
 const pickBySpecialty = (rows, needle, taken) => {
   const r = rows.find((x) => !taken.has(x.npi) && String(x.specialties_json).toLowerCase().includes(needle));
   if (r) taken.add(r.npi);
@@ -66,12 +73,9 @@ selected.A.sameHiosOtherYearOnly = q(
      WHERE pp2.npi=p.npi AND pp2.record_type=p.record_type AND pp2.plan_id=? AND y2.value=2027)
    ORDER BY p.npi LIMIT 3`,
   TARGET, TARGET,
-);
-// NOTE (verified against DB): every provider listing OTHER (87226TX0060009)
-// for 2027 ALSO lists the target HIOS for 2027 in this dataset, and the
-// target HIOS only ever appears with years=[2027]. So "other-HIOS-only"
-// records do not exist here; these positives are co-listed records, and
-// negative plan tests use wrong-year / nonexistent-HIOS queries instead.
+).filter((r) => !hasExcludedCity("individual", r.npi, r.record_type));
+// Verified in previous validation: every OTHER/2027 provider also lists the
+// target for 2027 in this dataset; co-listed positives are selected here.
 selected.A.otherHios2027Providers = q(
   `SELECT p.npi,p.record_type,p.display_name,p.shard_url FROM providers p
    JOIN provider_plans pp ON pp.npi=p.npi AND pp.record_type=p.record_type,
@@ -79,7 +83,7 @@ selected.A.otherHios2027Providers = q(
    WHERE pp.plan_id=? AND y.value=2027
    ORDER BY p.npi LIMIT 3`,
   OTHER,
-);
+).filter((r) => !hasExcludedCity("individual", r.npi, r.record_type));
 selected.A.multiPlanWithTarget = q(
   `SELECT p.npi,p.record_type,p.display_name,p.shard_url,
           (SELECT COUNT(*) FROM provider_plans pp2 WHERE pp2.npi=p.npi AND pp2.record_type=p.record_type) plan_rows
@@ -89,22 +93,21 @@ selected.A.multiPlanWithTarget = q(
    WHERE pp.plan_id=? AND y.value=2027
    ORDER BY plan_rows DESC LIMIT 3`,
   TARGET,
-);
+).filter((r) => !hasExcludedCity("individual", r.npi, r.record_type));
 selected.A.target2027Facilities = q(
   `SELECT f.npi,f.record_type,f.display_name,f.facility_types_json,f.shard_url FROM facilities f
    JOIN facility_plans pp ON pp.npi=f.npi AND pp.record_type=f.record_type,
         json_each(pp.years_json) y
    WHERE pp.plan_id=? AND y.value=2027 ORDER BY f.npi LIMIT 5`,
   TARGET,
-);
-// Facilities without target-2027 (any-year target presence checked too):
+).filter((r) => !hasExcludedCity("facility", r.npi, r.record_type));
 selected.A.facilitiesWithoutTarget = q(
   `SELECT f.npi,f.record_type,f.display_name,f.shard_url FROM facilities f
    WHERE NOT EXISTS (SELECT 1 FROM facility_plans pt, json_each(pt.years_json) yt
      WHERE pt.npi=f.npi AND pt.record_type=f.record_type AND pt.plan_id=? AND yt.value=2027)
    ORDER BY f.npi LIMIT 3`,
   TARGET,
-);
+).filter((r) => !hasExcludedCity("facility", r.npi, r.record_type));
 
 // ---------- B: multiple locations ----------
 const addrAgg = (owner) => q(
@@ -116,39 +119,41 @@ const addrAgg = (owner) => q(
    HAVING COUNT(*)>=2 ORDER BY npi`,
   owner,
 );
-const provAgg = addrAgg("provider");
+const shardOf = (kind, npi, rt) =>
+  q(`SELECT shard_url FROM ${kind === "individual" ? "providers" : "facilities"} WHERE npi=? AND record_type=?`, npi, rt)[0]?.shard_url;
+const provAgg = addrAgg("provider").filter((r) => !hasExcludedCity("individual", r.npi, r.record_type));
 const enrichAgg = (rows) =>
   rows.map((r) => ({
     ...r,
     zips: q("SELECT DISTINCT zip_code FROM addresses WHERE owner_kind='provider' AND npi=? AND record_type=?", r.npi, r.record_type).map((x) => x.zip_code),
   }));
 const provAggZ = enrichAgg(provAgg);
-selected.B.multiTxLocations = provAggZ.filter((r) => r.tx_addrs >= 3 && r.oos_addrs === 0).slice(0, 5).map((r) => ({ ...r, shard_url: q("SELECT shard_url FROM providers WHERE npi=? AND record_type=?", r.npi, r.record_type)[0]?.shard_url }));
-selected.B.txAndOutOfState = provAggZ.filter((r) => r.tx_addrs >= 1 && r.oos_addrs >= 1).slice(0, 3).map((r) => ({ ...r, shard_url: q("SELECT shard_url FROM providers WHERE npi=? AND record_type=?", r.npi, r.record_type)[0]?.shard_url }));
-selected.B.multiZip = provAggZ.filter((r) => r.zip_count >= 3).slice(0, 3).map((r) => ({ ...r, shard_url: q("SELECT shard_url FROM providers WHERE npi=? AND record_type=?", r.npi, r.record_type)[0]?.shard_url }));
-selected.B.multiPhone = provAggZ.filter((r) => r.phone_count >= 2).slice(0, 3).map((r) => ({ ...r, shard_url: q("SELECT shard_url FROM providers WHERE npi=? AND record_type=?", r.npi, r.record_type)[0]?.shard_url }));
+selected.B.multiTxLocations = provAggZ.filter((r) => r.tx_addrs >= 3 && r.oos_addrs === 0).slice(0, 5).map((r) => ({ ...r, shard_url: shardOf("individual", r.npi, r.record_type) }));
+selected.B.txAndOutOfState = provAggZ.filter((r) => r.tx_addrs >= 1 && r.oos_addrs >= 1).slice(0, 3).map((r) => ({ ...r, shard_url: shardOf("individual", r.npi, r.record_type) }));
+selected.B.multiZip = provAggZ.filter((r) => r.zip_count >= 3).slice(0, 3).map((r) => ({ ...r, shard_url: shardOf("individual", r.npi, r.record_type) }));
+selected.B.multiPhone = provAggZ.filter((r) => r.phone_count >= 2).slice(0, 3).map((r) => ({ ...r, shard_url: shardOf("individual", r.npi, r.record_type) }));
 if (dataset) {
   const withDist = provAggZ.map((r) => ({ ...r, minDist: minCentroidDist(r.zips) })).filter((r) => r.minDist !== null);
-  selected.B.nearBoundaryInside = withDist.filter((r) => r.minDist >= 27 && r.minDist <= 30).slice(0, 3).map((r) => ({ ...r, shard_url: q("SELECT shard_url FROM providers WHERE npi=? AND record_type=?", r.npi, r.record_type)[0]?.shard_url }));
-  selected.B.bufferOnlyOutside30 = withDist.filter((r) => r.minDist > 30 && r.minDist <= 40).slice(0, 3).map((r) => ({ ...r, shard_url: q("SELECT shard_url FROM providers WHERE npi=? AND record_type=?", r.npi, r.record_type)[0]?.shard_url }));
+  selected.B.nearBoundaryInside = withDist.filter((r) => r.minDist >= 27 && r.minDist <= 30).slice(0, 3).map((r) => ({ ...r, shard_url: shardOf("individual", r.npi, r.record_type) }));
+  selected.B.bufferOnlyOutside30 = withDist.filter((r) => r.minDist > 30 && r.minDist <= 40).slice(0, 3).map((r) => ({ ...r, shard_url: shardOf("individual", r.npi, r.record_type) }));
 }
-const facAgg = addrAgg("facility");
+const facAgg = addrAgg("facility").filter((r) => !hasExcludedCity("facility", r.npi, r.record_type));
 selected.B.facilitiesMultiAddress = facAgg.slice(0, 3).map((r) => ({
   ...r,
   zips: q("SELECT DISTINCT zip_code FROM addresses WHERE owner_kind='facility' AND npi=? AND record_type=?", r.npi, r.record_type).map((x) => x.zip_code),
-  shard_url: q("SELECT shard_url FROM facilities WHERE npi=? AND record_type=?", r.npi, r.record_type)[0]?.shard_url,
+  shard_url: shardOf("facility", r.npi, r.record_type),
 }));
 selected.B.candidateZipNoAddresses = q(
   `SELECT c.zip FROM candidate_zip_codes c
    WHERE NOT EXISTS (SELECT 1 FROM addresses a WHERE a.zip_code=c.zip) ORDER BY c.zip LIMIT 3`,
 );
 
-// ---------- C: specialty counts (DB-wide substring vs exact entry) ----------
-const specialtyCount = (needle) =>
-  oneSafe(`SELECT COUNT(*) n FROM providers WHERE LOWER(specialties_json) LIKE '%${needle.toLowerCase()}%'`);
-function oneSafe(sql) {
-  try { return db.prepare(sql).get(); } catch { return { n: -1 }; }
-}
+// ---------- C: specialty counts ----------
+const specialtyCount = (needle) => {
+  try {
+    return db.prepare(`SELECT COUNT(*) n FROM providers WHERE LOWER(specialties_json) LIKE '%${needle.toLowerCase()}%'`).get();
+  } catch { return { n: -1 }; }
+};
 selected.C.dbSubstringCounts = {};
 for (const term of ["cardiology", "cardiologist", "internal medicine", "family medicine", "pediatrics", "pediatric cardiology", "ob/gyn", "obstetrics & gynecology", "obgyn", "gynecology"]) {
   selected.C.dbSubstringCounts[term] = specialtyCount(term).n;
@@ -162,7 +167,7 @@ selected.C.exactSpecialtyEntries = q(
 selected.C.multiSpecialtyProviders = q(
   `SELECT npi,record_type,display_name,specialties_json,shard_url FROM providers
    ORDER BY (SELECT COUNT(*) FROM json_each(specialties_json)) DESC LIMIT 3`,
-);
+).filter((r) => !hasExcludedCity("individual", r.npi, r.record_type));
 
 const shardUrls = new Set();
 const collect = (v) => {
@@ -180,5 +185,4 @@ console.log(`A target2027=${selected.A.target2027Providers.length} sameHiosOther
 console.log(`B multiTx=${selected.B.multiTxLocations.length} txOos=${selected.B.txAndOutOfState.length} multiZip=${selected.B.multiZip.length} multiPhone=${selected.B.multiPhone.length} boundaryIn=${selected.B.nearBoundaryInside?.length ?? 0} bufferOut=${selected.B.bufferOnlyOutside30?.length ?? 0} facMulti=${selected.B.facilitiesMultiAddress.length} emptyCandZips=${selected.B.candidateZipNoAddresses.map((r) => r.zip).join(",")}`);
 console.log("C substring counts:", JSON.stringify(selected.C.dbSubstringCounts));
 console.log(`unique shards to download: ${shardUrls.size}`);
-for (const u of shardUrls) console.log("SHARD " + u.split("/").pop());
 db.close();

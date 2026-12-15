@@ -9,8 +9,7 @@ const urls = selected.uniqueShardUrls;
 const dir = new URL("./reference-shards/", import.meta.url);
 await fs.mkdir(dir, { recursive: true });
 
-// Collect wanted (npi|record_type) keys.
-const wanted = new Map(); // key -> {npi, recordType}
+const wanted = new Map();
 const visit = (v) => {
   if (Array.isArray(v)) v.forEach(visit);
   else if (v && typeof v === "object") {
@@ -27,7 +26,7 @@ const found = {};
 let downloaded = 0;
 async function processShard(url) {
   const file = path.join(dir.pathname, path.basename(url));
-  const resp = await fetch(url, { headers: { "user-agent": "ambetter-provider-mcp/1.2.1 (local directory cache)" }, cache: "no-store" });
+  const resp = await fetch(url, { headers: { "user-agent": "ambetter-provider-mcp/1.2.2 (local directory cache)" }, cache: "no-store" });
   if (!resp.ok) throw new Error(`GET ${url} -> ${resp.status}`);
   const ws = await fs.open(file, "w");
   const reader = resp.body.getReader();
@@ -48,7 +47,7 @@ async function processShard(url) {
       found[`${kind}:${npi}:${rt}`] = { shardUrl: url, record: raw };
     }
   }
-  await fs.rm(file, { force: true }); // delete reference shard after extraction
+  await fs.rm(file, { force: true });
   console.log(`done ${path.basename(url)} (downloaded so far: ${downloaded}/${urls.length})`);
 }
 

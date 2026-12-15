@@ -142,7 +142,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.02925732638888889,
+        "databaseAgeDays": 0.14363444444444445,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -190,12 +190,12 @@
         "timings": {
           "downloadMs": 0,
           "ingestMs": 0,
-          "totalMs": 499
+          "totalMs": 514
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
-        "totalMs": 506,
+        "totalMs": 521,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
@@ -272,7 +272,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.02926318287037037,
+        "databaseAgeDays": 0.14364047453703704,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -320,12 +320,12 @@
         "timings": {
           "downloadMs": 0,
           "ingestMs": 0,
-          "totalMs": 6
+          "totalMs": 5
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
-        "totalMs": 9,
+        "totalMs": 8,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
@@ -487,7 +487,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.02926329861111111,
+        "databaseAgeDays": 0.14364056712962964,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -535,16 +535,16 @@
         "timings": {
           "downloadMs": 0,
           "ingestMs": 0,
-          "totalMs": 4
+          "totalMs": 5
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
         "totalMs": 7,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
-        "indexQueryMs": 1,
+        "indexQueryMs": 0,
         "shardsFromIndex": 1,
         "shardsParsed": 0
       },
@@ -4381,7 +4381,7 @@
         "indexQueryMs": 0,
         "shardsFromIndex": 0,
         "shardsParsed": 0,
-        "totalMs": 2
+        "totalMs": 153
       },
       "search_scope": "local_geographic_database",
       "source_note": "Served from the local geographic database (built from the shard in source_records[].source_url; the raw file was deleted after ingestion, so the record shown is the normalized local copy).",
@@ -4391,8 +4391,8 @@
       },
       "freshness": {
         "indexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
-        "indexRetrievedAt": "2026-12-13T22:42:06.177Z",
-        "indexFromCache": true,
+        "indexRetrievedAt": "2026-12-14T02:08:54.739Z",
+        "indexFromCache": false,
         "cacheDir": "/Users/pcaocn/Playground/ambetter-provider-mcp/data/cache"
       }
     }
@@ -4538,7 +4538,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.029263425925925925,
+        "databaseAgeDays": 0.1436424537037037,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -4586,16 +4586,16 @@
         "timings": {
           "downloadMs": 0,
           "ingestMs": 0,
-          "totalMs": 5
+          "totalMs": 7
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
-        "totalMs": 9,
+        "totalMs": 13,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
-        "indexQueryMs": 1,
+        "indexQueryMs": 2,
         "shardsFromIndex": 1,
         "shardsParsed": 0
       },
@@ -4668,7 +4668,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.029263530092592593,
+        "databaseAgeDays": 0.14364261574074075,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -4716,12 +4716,12 @@
         "timings": {
           "downloadMs": 0,
           "ingestMs": 0,
-          "totalMs": 5
+          "totalMs": 6
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
-        "totalMs": 7,
+        "totalMs": 10,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
@@ -4881,7 +4881,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.029263622685185186,
+        "databaseAgeDays": 0.14364274305555555,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -4931,14 +4931,14 @@
           "ingestMs": 0,
           "totalMs": 5
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
-        "totalMs": 8,
+        "totalMs": 10,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
-        "indexQueryMs": 0,
+        "indexQueryMs": 1,
         "shardsFromIndex": 1,
         "shardsParsed": 0
       },
@@ -8781,7 +8781,7 @@
       },
       "freshness": {
         "indexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
-        "indexRetrievedAt": "2026-12-13T22:42:06.177Z",
+        "indexRetrievedAt": "2026-12-14T02:08:54.739Z",
         "indexFromCache": true,
         "cacheDir": "/Users/pcaocn/Playground/ambetter-provider-mcp/data/cache"
       }
@@ -8928,7 +8928,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.02926375,
+        "databaseAgeDays": 0.14364287037037038,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -8976,9 +8976,9 @@
         "timings": {
           "downloadMs": 0,
           "ingestMs": 0,
-          "totalMs": 5
+          "totalMs": 6
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
         "totalMs": 9,
@@ -9058,7 +9058,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.029263854166666665,
+        "databaseAgeDays": 0.14364298611111112,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -9108,10 +9108,10 @@
           "ingestMs": 0,
           "totalMs": 5
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
-        "totalMs": 7,
+        "totalMs": 8,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
@@ -9271,7 +9271,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.02926394675925926,
+        "databaseAgeDays": 0.14364313657407407,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -9321,14 +9321,14 @@
           "ingestMs": 0,
           "totalMs": 5
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
-        "totalMs": 7,
+        "totalMs": 8,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
-        "indexQueryMs": 0,
+        "indexQueryMs": 1,
         "shardsFromIndex": 1,
         "shardsParsed": 0
       },
@@ -10231,7 +10231,7 @@
       },
       "freshness": {
         "indexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
-        "indexRetrievedAt": "2026-12-13T22:42:06.177Z",
+        "indexRetrievedAt": "2026-12-14T02:08:54.739Z",
         "indexFromCache": true,
         "cacheDir": "/Users/pcaocn/Playground/ambetter-provider-mcp/data/cache"
       }
@@ -10294,7 +10294,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.029264050925925926,
+        "databaseAgeDays": 0.1436432523148148,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -10342,16 +10342,16 @@
         "timings": {
           "downloadMs": 0,
           "ingestMs": 0,
-          "totalMs": 4
+          "totalMs": 5
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
-        "totalMs": 8,
+        "totalMs": 9,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
-        "indexQueryMs": 2,
+        "indexQueryMs": 1,
         "shardsFromIndex": 1,
         "shardsParsed": 0
       },
@@ -10424,7 +10424,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.029264155092592593,
+        "databaseAgeDays": 0.1436433564814815,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -10474,10 +10474,10 @@
           "ingestMs": 0,
           "totalMs": 5
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
-        "totalMs": 8,
+        "totalMs": 7,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
@@ -10553,7 +10553,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.029264247685185187,
+        "databaseAgeDays": 0.1436434490740741,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -10601,12 +10601,12 @@
         "timings": {
           "downloadMs": 0,
           "ingestMs": 0,
-          "totalMs": 5
+          "totalMs": 4
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
-        "totalMs": 8,
+        "totalMs": 7,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
@@ -14483,7 +14483,7 @@
       },
       "freshness": {
         "indexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
-        "indexRetrievedAt": "2026-12-13T22:42:06.177Z",
+        "indexRetrievedAt": "2026-12-14T02:08:54.739Z",
         "indexFromCache": true,
         "cacheDir": "/Users/pcaocn/Playground/ambetter-provider-mcp/data/cache"
       }
@@ -14546,7 +14546,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.029264363425925925,
+        "databaseAgeDays": 0.14364355324074074,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -14596,10 +14596,10 @@
           "ingestMs": 0,
           "totalMs": 5
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
-        "totalMs": 8,
+        "totalMs": 9,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
@@ -14676,7 +14676,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.029264467592592592,
+        "databaseAgeDays": 0.14364365740740742,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -14724,12 +14724,12 @@
         "timings": {
           "downloadMs": 0,
           "ingestMs": 0,
-          "totalMs": 4
+          "totalMs": 5
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
-        "totalMs": 6,
+        "totalMs": 7,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
@@ -14805,7 +14805,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.02926454861111111,
+        "databaseAgeDays": 0.14364375,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -14855,7 +14855,7 @@
           "ingestMs": 0,
           "totalMs": 4
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
         "totalMs": 7,
@@ -18709,7 +18709,7 @@
       },
       "freshness": {
         "indexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
-        "indexRetrievedAt": "2026-12-13T22:42:06.177Z",
+        "indexRetrievedAt": "2026-12-14T02:08:54.739Z",
         "indexFromCache": true,
         "cacheDir": "/Users/pcaocn/Playground/ambetter-provider-mcp/data/cache"
       }
@@ -18772,7 +18772,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.02926465277777778,
+        "databaseAgeDays": 0.14364385416666667,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -18820,12 +18820,12 @@
         "timings": {
           "downloadMs": 0,
           "ingestMs": 0,
-          "totalMs": 5
+          "totalMs": 4
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
-        "totalMs": 8,
+        "totalMs": 7,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
@@ -18902,7 +18902,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.02926474537037037,
+        "databaseAgeDays": 0.14364393518518517,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -18950,16 +18950,16 @@
         "timings": {
           "downloadMs": 0,
           "ingestMs": 0,
-          "totalMs": 5
+          "totalMs": 4
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
-        "totalMs": 8,
+        "totalMs": 7,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
-        "indexQueryMs": 1,
+        "indexQueryMs": 0,
         "shardsFromIndex": 1,
         "shardsParsed": 0
       },
@@ -19123,7 +19123,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.02926483796296296,
+        "databaseAgeDays": 0.1436440162037037,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -19171,12 +19171,12 @@
         "timings": {
           "downloadMs": 0,
           "ingestMs": 0,
-          "totalMs": 5
+          "totalMs": 4
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
-        "totalMs": 9,
+        "totalMs": 8,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
@@ -19253,7 +19253,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.02926494212962963,
+        "databaseAgeDays": 0.14364412037037036,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -19301,12 +19301,12 @@
         "timings": {
           "downloadMs": 0,
           "ingestMs": 0,
-          "totalMs": 5
+          "totalMs": 4
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
-        "totalMs": 7,
+        "totalMs": 6,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
@@ -19472,7 +19472,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.029265034722222222,
+        "databaseAgeDays": 0.1436442013888889,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -19522,10 +19522,10 @@
           "ingestMs": 0,
           "totalMs": 4
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
-        "totalMs": 8,
+        "totalMs": 7,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
@@ -19602,7 +19602,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.02926513888888889,
+        "databaseAgeDays": 0.14364429398148149,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -19650,12 +19650,12 @@
         "timings": {
           "downloadMs": 0,
           "ingestMs": 0,
-          "totalMs": 5
+          "totalMs": 4
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
-        "totalMs": 7,
+        "totalMs": 6,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
@@ -19732,7 +19732,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.029265231481481482,
+        "databaseAgeDays": 0.143644375,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -19782,10 +19782,10 @@
           "ingestMs": 0,
           "totalMs": 4
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
-        "totalMs": 7,
+        "totalMs": 6,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
@@ -20575,7 +20575,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.0292653125,
+        "databaseAgeDays": 0.14364444444444444,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -20623,16 +20623,16 @@
         "timings": {
           "downloadMs": 0,
           "ingestMs": 0,
-          "totalMs": 5
+          "totalMs": 4
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
         "totalMs": 9,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
-        "indexQueryMs": 1,
+        "indexQueryMs": 2,
         "shardsFromIndex": 1,
         "shardsParsed": 0
       },
@@ -20813,7 +20813,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.029265416666666665,
+        "databaseAgeDays": 0.14364454861111112,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -20861,16 +20861,16 @@
         "timings": {
           "downloadMs": 0,
           "ingestMs": 0,
-          "totalMs": 5
+          "totalMs": 4
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
         "totalMs": 8,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
-        "indexQueryMs": 1,
+        "indexQueryMs": 2,
         "shardsFromIndex": 1,
         "shardsParsed": 0
       },
@@ -21040,7 +21040,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.029265520833333333,
+        "databaseAgeDays": 0.1436446412037037,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -21090,14 +21090,14 @@
           "ingestMs": 0,
           "totalMs": 4
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
         "totalMs": 8,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
-        "indexQueryMs": 1,
+        "indexQueryMs": 2,
         "shardsFromIndex": 1,
         "shardsParsed": 0
       },
@@ -21267,7 +21267,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.029265625,
+        "databaseAgeDays": 0.1436447337962963,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -21317,7 +21317,7 @@
           "ingestMs": 0,
           "totalMs": 4
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
         "totalMs": 8,
@@ -21483,7 +21483,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.029265717592592593,
+        "databaseAgeDays": 0.1436448263888889,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -21531,9 +21531,9 @@
         "timings": {
           "downloadMs": 0,
           "ingestMs": 0,
-          "totalMs": 5
+          "totalMs": 4
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
         "totalMs": 8,
@@ -21613,7 +21613,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.02926582175925926,
+        "databaseAgeDays": 0.1436449189814815,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -21663,7 +21663,7 @@
           "ingestMs": 0,
           "totalMs": 4
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
         "totalMs": 6,
@@ -21743,7 +21743,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.029265902777777776,
+        "databaseAgeDays": 0.143645,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -21793,10 +21793,10 @@
           "ingestMs": 0,
           "totalMs": 4
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
-        "totalMs": 6,
+        "totalMs": 7,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
@@ -21873,7 +21873,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.029265983796296295,
+        "databaseAgeDays": 0.14364508101851853,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -21921,12 +21921,12 @@
         "timings": {
           "downloadMs": 0,
           "ingestMs": 0,
-          "totalMs": 4
+          "totalMs": 5
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
-        "totalMs": 7,
+        "totalMs": 8,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
@@ -21995,7 +21995,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.029266064814814814,
+        "databaseAgeDays": 0.14364517361111112,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -22043,16 +22043,16 @@
         "timings": {
           "downloadMs": 0,
           "ingestMs": 0,
-          "totalMs": 5
+          "totalMs": 4
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
         "totalMs": 8,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
-        "indexQueryMs": 1,
+        "indexQueryMs": 2,
         "shardsFromIndex": 1,
         "shardsParsed": 0
       },
@@ -22222,7 +22222,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.02926616898148148,
+        "databaseAgeDays": 0.14364526620370371,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -22270,9 +22270,9 @@
         "timings": {
           "downloadMs": 0,
           "ingestMs": 0,
-          "totalMs": 4
+          "totalMs": 5
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
         "totalMs": 8,
@@ -22436,7 +22436,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.029266261574074075,
+        "databaseAgeDays": 0.14364537037037037,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -22484,16 +22484,16 @@
         "timings": {
           "downloadMs": 0,
           "ingestMs": 0,
-          "totalMs": 4
+          "totalMs": 5
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
-        "totalMs": 8,
+        "totalMs": 9,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
-        "indexQueryMs": 2,
+        "indexQueryMs": 1,
         "shardsFromIndex": 1,
         "shardsParsed": 0
       },
@@ -22686,7 +22686,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.029266365740740742,
+        "databaseAgeDays": 0.14364547453703705,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -22734,16 +22734,16 @@
         "timings": {
           "downloadMs": 0,
           "ingestMs": 0,
-          "totalMs": 4
+          "totalMs": 5
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
-        "totalMs": 7,
+        "totalMs": 9,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
-        "indexQueryMs": 1,
+        "indexQueryMs": 2,
         "shardsFromIndex": 1,
         "shardsParsed": 0
       },
@@ -22938,7 +22938,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.029266458333333332,
+        "databaseAgeDays": 0.1436455902777778,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -22988,14 +22988,14 @@
           "ingestMs": 0,
           "totalMs": 4
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
         "totalMs": 9,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
-        "indexQueryMs": 2,
+        "indexQueryMs": 1,
         "shardsFromIndex": 1,
         "shardsParsed": 0
       },
@@ -23135,7 +23135,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.0292665625,
+        "databaseAgeDays": 0.14364569444444444,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -23185,7 +23185,7 @@
           "ingestMs": 0,
           "totalMs": 5
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
         "totalMs": 9,
@@ -23368,7 +23368,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.029266666666666667,
+        "databaseAgeDays": 0.14364581018518519,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -23416,12 +23416,12 @@
         "timings": {
           "downloadMs": 0,
           "ingestMs": 0,
-          "totalMs": 5
+          "totalMs": 4
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
-        "totalMs": 9,
+        "totalMs": 8,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
@@ -23565,7 +23565,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.029266782407407408,
+        "databaseAgeDays": 0.14364590277777778,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -23613,12 +23613,12 @@
         "timings": {
           "downloadMs": 0,
           "ingestMs": 0,
-          "totalMs": 4
+          "totalMs": 5
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
-        "totalMs": 8,
+        "totalMs": 9,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
@@ -23763,7 +23763,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.029266875,
+        "databaseAgeDays": 0.14364600694444443,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -23811,16 +23811,16 @@
         "timings": {
           "downloadMs": 0,
           "ingestMs": 0,
-          "totalMs": 4
+          "totalMs": 5
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
-        "totalMs": 8,
+        "totalMs": 9,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
-        "indexQueryMs": 2,
+        "indexQueryMs": 1,
         "shardsFromIndex": 1,
         "shardsParsed": 0
       },
@@ -23960,7 +23960,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.029266979166666665,
+        "databaseAgeDays": 0.1436461111111111,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -24010,7 +24010,7 @@
           "ingestMs": 0,
           "totalMs": 5
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
         "totalMs": 9,
@@ -24157,7 +24157,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.029267083333333332,
+        "databaseAgeDays": 0.14364621527777777,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -24205,16 +24205,16 @@
         "timings": {
           "downloadMs": 0,
           "ingestMs": 0,
-          "totalMs": 5
+          "totalMs": 4
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
-        "totalMs": 8,
+        "totalMs": 7,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
-        "indexQueryMs": 0,
+        "indexQueryMs": 1,
         "shardsFromIndex": 1,
         "shardsParsed": 0
       },
@@ -24279,7 +24279,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.029267175925925926,
+        "databaseAgeDays": 0.1436462962962963,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -24329,14 +24329,14 @@
           "ingestMs": 0,
           "totalMs": 4
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
         "totalMs": 7,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
-        "indexQueryMs": 0,
+        "indexQueryMs": 1,
         "shardsFromIndex": 1,
         "shardsParsed": 0
       },
@@ -24401,7 +24401,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.029267256944444445,
+        "databaseAgeDays": 0.1436463773148148,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -24449,9 +24449,9 @@
         "timings": {
           "downloadMs": 0,
           "ingestMs": 0,
-          "totalMs": 4
+          "totalMs": 5
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
         "totalMs": 7,
@@ -24523,7 +24523,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.029267337962962964,
+        "databaseAgeDays": 0.1436464699074074,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -24571,16 +24571,16 @@
         "timings": {
           "downloadMs": 0,
           "ingestMs": 0,
-          "totalMs": 5
+          "totalMs": 4
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
         "totalMs": 9,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
-        "indexQueryMs": 1,
+        "indexQueryMs": 2,
         "shardsFromIndex": 1,
         "shardsParsed": 0
       },
@@ -25338,7 +25338,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.029267453703703705,
+        "databaseAgeDays": 0.14364657407407408,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -25386,16 +25386,16 @@
         "timings": {
           "downloadMs": 0,
           "ingestMs": 0,
-          "totalMs": 5
+          "totalMs": 4
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
-        "totalMs": 8,
+        "totalMs": 7,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
-        "indexQueryMs": 0,
+        "indexQueryMs": 1,
         "shardsFromIndex": 1,
         "shardsParsed": 0
       },
@@ -25548,7 +25548,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.029267546296296295,
+        "databaseAgeDays": 0.14364666666666667,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -25596,12 +25596,12 @@
         "timings": {
           "downloadMs": 0,
           "ingestMs": 0,
-          "totalMs": 5
+          "totalMs": 4
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
-        "totalMs": 7,
+        "totalMs": 6,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
@@ -25670,7 +25670,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.029267627314814814,
+        "databaseAgeDays": 0.14364674768518518,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -25718,9 +25718,9 @@
         "timings": {
           "downloadMs": 0,
           "ingestMs": 0,
-          "totalMs": 5
+          "totalMs": 4
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
         "totalMs": 8,
@@ -25792,7 +25792,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.02926773148148148,
+        "databaseAgeDays": 0.14364684027777777,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -25842,14 +25842,14 @@
           "ingestMs": 0,
           "totalMs": 4
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
-        "totalMs": 126,
+        "totalMs": 130,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
-        "indexQueryMs": 120,
+        "indexQueryMs": 124,
         "shardsFromIndex": 1,
         "shardsParsed": 0
       },
@@ -25979,7 +25979,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.029269201388888888,
+        "databaseAgeDays": 0.14364835648148147,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -26029,14 +26029,14 @@
           "ingestMs": 0,
           "totalMs": 5
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
-        "totalMs": 204,
+        "totalMs": 209,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
-        "indexQueryMs": 184,
+        "indexQueryMs": 186,
         "shardsFromIndex": 1,
         "shardsParsed": 0
       },
@@ -26166,7 +26166,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.029271574074074075,
+        "databaseAgeDays": 0.14365078703703704,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -26214,12 +26214,12 @@
         "timings": {
           "downloadMs": 0,
           "ingestMs": 0,
-          "totalMs": 5
+          "totalMs": 4
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
-        "totalMs": 33,
+        "totalMs": 32,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
@@ -26353,7 +26353,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.02927195601851852,
+        "databaseAgeDays": 0.14365116898148148,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -26401,12 +26401,12 @@
         "timings": {
           "downloadMs": 0,
           "ingestMs": 0,
-          "totalMs": 5
+          "totalMs": 4
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
-        "totalMs": 34,
+        "totalMs": 32,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
@@ -26475,7 +26475,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.029272349537037036,
+        "databaseAgeDays": 0.1436515625,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -26523,12 +26523,12 @@
         "timings": {
           "downloadMs": 0,
           "ingestMs": 0,
-          "totalMs": 5
+          "totalMs": 4
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
-        "totalMs": 15,
+        "totalMs": 14,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
@@ -26696,7 +26696,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.029272523148148148,
+        "databaseAgeDays": 0.14365173611111112,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -26744,16 +26744,16 @@
         "timings": {
           "downloadMs": 0,
           "ingestMs": 0,
-          "totalMs": 6
+          "totalMs": 4
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
-        "totalMs": 1672,
+        "totalMs": 1668,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
-        "indexQueryMs": 1633,
+        "indexQueryMs": 1632,
         "shardsFromIndex": 1,
         "shardsParsed": 0
       },
@@ -26818,7 +26818,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.029291886574074073,
+        "databaseAgeDays": 0.1436710763888889,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -26866,16 +26866,16 @@
         "timings": {
           "downloadMs": 0,
           "ingestMs": 0,
-          "totalMs": 9
+          "totalMs": 4
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
-        "totalMs": 18,
+        "totalMs": 14,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
-        "indexQueryMs": 6,
+        "indexQueryMs": 7,
         "shardsFromIndex": 1,
         "shardsParsed": 0
       },
@@ -27039,7 +27039,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.02929210648148148,
+        "databaseAgeDays": 0.14367125,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -27087,16 +27087,16 @@
         "timings": {
           "downloadMs": 0,
           "ingestMs": 0,
-          "totalMs": 5
+          "totalMs": 4
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
-        "totalMs": 659,
+        "totalMs": 508,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
-        "indexQueryMs": 633,
+        "indexQueryMs": 487,
         "shardsFromIndex": 1,
         "shardsParsed": 0
       },
@@ -27161,7 +27161,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.029299745370370372,
+        "databaseAgeDays": 0.1436771412037037,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -27209,12 +27209,12 @@
         "timings": {
           "downloadMs": 0,
           "ingestMs": 0,
-          "totalMs": 6
+          "totalMs": 5
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
-        "totalMs": 16,
+        "totalMs": 14,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
@@ -27366,7 +27366,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.02929994212962963,
+        "databaseAgeDays": 0.14367731481481483,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -27414,16 +27414,16 @@
         "timings": {
           "downloadMs": 0,
           "ingestMs": 0,
-          "totalMs": 7
+          "totalMs": 4
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
-        "totalMs": 453,
+        "totalMs": 446,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
-        "indexQueryMs": 428,
+        "indexQueryMs": 425,
         "shardsFromIndex": 1,
         "shardsParsed": 0
       },
@@ -27571,7 +27571,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.02930519675925926,
+        "databaseAgeDays": 0.14368248842592593,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -27621,14 +27621,14 @@
           "ingestMs": 0,
           "totalMs": 5
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
-        "totalMs": 214,
+        "totalMs": 157,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
-        "indexQueryMs": 192,
+        "indexQueryMs": 137,
         "shardsFromIndex": 1,
         "shardsParsed": 0
       },
@@ -27758,7 +27758,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.029307731481481483,
+        "databaseAgeDays": 0.14368435185185185,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -27808,14 +27808,14 @@
           "ingestMs": 0,
           "totalMs": 5
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
-        "totalMs": 23,
+        "totalMs": 20,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
-        "indexQueryMs": 14,
+        "indexQueryMs": 11,
         "shardsFromIndex": 1,
         "shardsParsed": 0
       },
@@ -27960,7 +27960,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.02930800925925926,
+        "databaseAgeDays": 0.14368458333333334,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -28008,12 +28008,12 @@
         "timings": {
           "downloadMs": 0,
           "ingestMs": 0,
-          "totalMs": 6
+          "totalMs": 5
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
-        "totalMs": 21,
+        "totalMs": 18,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
@@ -28146,7 +28146,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.029308240740740742,
+        "databaseAgeDays": 0.14368480324074073,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -28194,16 +28194,16 @@
         "timings": {
           "downloadMs": 0,
           "ingestMs": 0,
-          "totalMs": 6
+          "totalMs": 4
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
-        "totalMs": 225,
+        "totalMs": 220,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
-        "indexQueryMs": 211,
+        "indexQueryMs": 205,
         "shardsFromIndex": 1,
         "shardsParsed": 0
       },
@@ -28268,7 +28268,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.029310856481481483,
+        "databaseAgeDays": 0.1436873611111111,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -28316,12 +28316,12 @@
         "timings": {
           "downloadMs": 0,
           "ingestMs": 0,
-          "totalMs": 5
+          "totalMs": 4
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
-        "totalMs": 15,
+        "totalMs": 14,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
@@ -28454,7 +28454,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.029311041666666666,
+        "databaseAgeDays": 0.14368752314814814,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -28504,14 +28504,14 @@
           "ingestMs": 0,
           "totalMs": 5
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
-        "totalMs": 64,
+        "totalMs": 60,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
-        "indexQueryMs": 51,
+        "indexQueryMs": 47,
         "shardsFromIndex": 1,
         "shardsParsed": 0
       },
@@ -28683,7 +28683,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.029311782407407408,
+        "databaseAgeDays": 0.1436882175925926,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -28733,14 +28733,14 @@
           "ingestMs": 0,
           "totalMs": 5
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
-        "totalMs": 25,
+        "totalMs": 24,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
-        "indexQueryMs": 16,
+        "indexQueryMs": 15,
         "shardsFromIndex": 1,
         "shardsParsed": 0
       },
@@ -28805,7 +28805,7 @@
         "mode": "reuse",
         "fresh": true,
         "stale": false,
-        "databaseAgeDays": 0.029312083333333332,
+        "databaseAgeDays": 0.14368850694444443,
         "builtAt": "2026-12-13T22:42:04.036Z",
         "lastRefreshAt": "2026-12-13T22:42:04.036Z",
         "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
@@ -28853,12 +28853,12 @@
         "timings": {
           "downloadMs": 0,
           "ingestMs": 0,
-          "totalMs": 6
+          "totalMs": 4
         },
-        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.0 day(s) old (< 7-day freshness window)."
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
       },
       "performance": {
-        "totalMs": 9,
+        "totalMs": 7,
         "downloadMs": 0,
         "parseMs": 0,
         "indexBuildMs": 0,
@@ -31965,7 +31965,7 @@
         "indexQueryMs": 0,
         "shardsFromIndex": 0,
         "shardsParsed": 0,
-        "totalMs": 1
+        "totalMs": 2
       },
       "search_scope": "local_geographic_database",
       "source_note": "Served from the local geographic database (built from the shard in source_records[].source_url; the raw file was deleted after ingestion, so the record shown is the normalized local copy).",
@@ -31975,7 +31975,343 @@
       },
       "freshness": {
         "indexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
-        "indexRetrievedAt": "2026-12-13T22:42:06.177Z",
+        "indexRetrievedAt": "2026-12-14T02:08:54.739Z",
+        "indexFromCache": true,
+        "cacheDir": "/Users/pcaocn/Playground/ambetter-provider-mcp/data/cache"
+      }
+    }
+  },
+  "C:city-exact-allen": {
+    "tool": "search_providers",
+    "args": {
+      "location": "Allen, TX",
+      "city": "Allen",
+      "specialty": "Cardiology",
+      "limit": 1
+    },
+    "result": {
+      "status": "ok",
+      "completeness": {
+        "status": "complete",
+        "shardsChecked": 64,
+        "shardsSelected": 64,
+        "shardsTotal": 64
+      },
+      "taxonomy_warning": null,
+      "plan_filter": null,
+      "disclaimer": "Directory presence and any plans[] entry come from the official Centene machine-readable file. Confirm participation for the member's exact plan variant with the plan before relying on it.",
+      "count": 1,
+      "total_count": 2,
+      "limit": 1,
+      "offset": 0,
+      "matches": [
+        {
+          "npi": "1982803458",
+          "record_type": "INDIVIDUAL",
+          "kind": "individual",
+          "display_name": "Arun K. Padala",
+          "first_name": "Arun",
+          "middle_name": "K.",
+          "last_name": "Padala",
+          "facility_name": null,
+          "group_name": null,
+          "credentials": null,
+          "credentials_status": "missing_in_source",
+          "accepting": "accepting",
+          "gender": "Male",
+          "languages": [
+            "Telugu",
+            "Spanish"
+          ],
+          "specialties": [
+            "Internal Medicine: Cardiovascular Disease",
+            "Internal Medicine",
+            "Internal Medicine: Interventional Cardiology"
+          ],
+          "facility_types": [],
+          "last_updated_on": "2026-12-12",
+          "source_url": "https://api.centene.com/ambetter/reference/provider_individual_6_5_0_array.json",
+          "fetched_at": "2026-12-13T22:53:44.196Z",
+          "addresses": [
+            {
+              "address": "1105 Central Expy N",
+              "address_2": "Ste 120",
+              "city": "Allen",
+              "state": "TX",
+              "zip": "75013",
+              "phone": "9727471000",
+              "latitude": null,
+              "longitude": null,
+              "source_url": "https://api.centene.com/ambetter/reference/provider_individual_6_5_0_array.json"
+            },
+            {
+              "address": "12500 Dallas Pkwy",
+              "address_2": "Ste 4600",
+              "city": "Frisco",
+              "state": "TX",
+              "zip": "75033",
+              "phone": "4694959001",
+              "latitude": null,
+              "longitude": null,
+              "source_url": "https://api.centene.com/ambetter/reference/provider_individual_6_5_0_array.json"
+            },
+            {
+              "address": "12500 Dallas Pkwy",
+              "address_2": null,
+              "city": "Frisco",
+              "state": "TX",
+              "zip": "75033",
+              "phone": "4694959001",
+              "latitude": null,
+              "longitude": null,
+              "source_url": "https://api.centene.com/ambetter/reference/provider_individual_6_5_0_array.json"
+            }
+          ],
+          "plans": [],
+          "matched_plan": null,
+          "plan_entry_count": 114,
+          "plan_ids_count": 114,
+          "plan_participation": {
+            "status": "not_evaluated",
+            "basis_plan_hios": null,
+            "hios_plan_id_match": false,
+            "requested_member_variant": null,
+            "requested_variant_suffix": null,
+            "exact_member_variant_verified": false,
+            "variant_note": "The provider source stores bare HIOS plan IDs only; the member-facing variant suffix is stripped for matching and the exact variant cannot be verified from this source.",
+            "note": "No plan was requested; provider_plans in the record are listed verbatim."
+          },
+          "distance": {
+            "basis": "zip_centroid",
+            "reference_zip": "75013",
+            "best_zip_tier": null,
+            "distance_miles": 1.27,
+            "within_radius": true,
+            "note": "Distance uses the ZIP-code centroid (ZIP areas are not Census ZCTAs and a centroid is not the street address); treat as approximate. Source records carry no coordinates for this address."
+          },
+          "missing_fields": [
+            "credentials",
+            "taxonomy_code",
+            "latitude_longitude"
+          ]
+        }
+      ],
+      "files_checked": [],
+      "errors": [],
+      "geographic_coverage": {
+        "status": "ok",
+        "completeness": {
+          "status": "complete",
+          "shardsChecked": 128,
+          "shardsSelected": 128,
+          "shardsTotal": 128
+        },
+        "location": {
+          "label": "Allen, TX 75013",
+          "centerZip": "75013",
+          "centerLat": 33.106,
+          "centerLon": -96.66135,
+          "city": "Allen",
+          "state": "TX",
+          "radiusMiles": 30,
+          "bufferMiles": 10,
+          "candidateZipCount": 292,
+          "missingZipCount": 0
+        },
+        "areaId": null,
+        "mode": "reuse",
+        "fresh": true,
+        "stale": false,
+        "databaseAgeDays": 0.14368862268518517,
+        "builtAt": "2026-12-13T22:42:04.036Z",
+        "lastRefreshAt": "2026-12-13T22:42:04.036Z",
+        "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
+        "progress": {
+          "status": "reused",
+          "individualShardsProcessed": 64,
+          "individualShardsTotal": 64,
+          "facilityShardsProcessed": 64,
+          "facilityShardsTotal": 64,
+          "providersRetained": 13445,
+          "facilitiesRetained": 4558,
+          "unresolvedAddresses": 41996,
+          "rawShardsCached": 0,
+          "batches": 0,
+          "maxBatchSize": 0,
+          "jobsTotal": 0,
+          "jobsCompleted": 0,
+          "activeJobs": 0,
+          "shardsPerJob": 5,
+          "shardsSelected": 128,
+          "shardsDownloaded": 0,
+          "shardsParsing": 0,
+          "shardsWaitingWrite": 0,
+          "shardsCommitted": 0,
+          "shardsFailed": 0,
+          "rawCacheBytes": 0,
+          "peakRawCacheBytes": 0,
+          "downloadMs": 0,
+          "parseMs": 0,
+          "ingestMs": 0,
+          "bytesDownloaded": 0,
+          "maxActiveDownloads": 0,
+          "downloadQueueWaitMs": 0,
+          "downloadNetworkMs": 0,
+          "sqliteQueueWaitMs": 0,
+          "sqliteTransactionMs": 0,
+          "maxWriterQueueDepth": 0,
+          "peakRssBytes": 0,
+          "eventLoopDelayP95Ms": 0,
+          "downloadsSucceeded": 0,
+          "downloadsFailed": 0
+        },
+        "errors": [],
+        "files_downloaded": [],
+        "timings": {
+          "downloadMs": 0,
+          "ingestMs": 0,
+          "totalMs": 5
+        },
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
+      },
+      "performance": {
+        "totalMs": 15,
+        "downloadMs": 0,
+        "parseMs": 0,
+        "indexBuildMs": 0,
+        "indexQueryMs": 7,
+        "shardsFromIndex": 1,
+        "shardsParsed": 0
+      },
+      "scan": {
+        "records_seen": 13445,
+        "records_skipped_no_npi": 0
+      },
+      "freshness": {
+        "indexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
+        "indexRetrievedAt": "2026-12-13T22:42:04.036Z",
+        "indexFromCache": true,
+        "cacheDir": "/Users/pcaocn/Playground/ambetter-provider-mcp/data/cache"
+      }
+    }
+  },
+  "C:city-partial-all": {
+    "tool": "search_providers",
+    "args": {
+      "location": "Allen, TX",
+      "city": "All",
+      "limit": 1
+    },
+    "result": {
+      "status": "ok",
+      "completeness": {
+        "status": "complete",
+        "shardsChecked": 64,
+        "shardsSelected": 64,
+        "shardsTotal": 64
+      },
+      "taxonomy_warning": null,
+      "plan_filter": null,
+      "disclaimer": "Directory presence and any plans[] entry come from the official Centene machine-readable file. Confirm participation for the member's exact plan variant with the plan before relying on it.",
+      "count": 0,
+      "total_count": 0,
+      "limit": 1,
+      "offset": 0,
+      "matches": [],
+      "files_checked": [],
+      "errors": [],
+      "geographic_coverage": {
+        "status": "ok",
+        "completeness": {
+          "status": "complete",
+          "shardsChecked": 128,
+          "shardsSelected": 128,
+          "shardsTotal": 128
+        },
+        "location": {
+          "label": "Allen, TX 75013",
+          "centerZip": "75013",
+          "centerLat": 33.106,
+          "centerLon": -96.66135,
+          "city": "Allen",
+          "state": "TX",
+          "radiusMiles": 30,
+          "bufferMiles": 10,
+          "candidateZipCount": 292,
+          "missingZipCount": 0
+        },
+        "areaId": null,
+        "mode": "reuse",
+        "fresh": true,
+        "stale": false,
+        "databaseAgeDays": 0.14368881944444445,
+        "builtAt": "2026-12-13T22:42:04.036Z",
+        "lastRefreshAt": "2026-12-13T22:42:04.036Z",
+        "sourceIndexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
+        "progress": {
+          "status": "reused",
+          "individualShardsProcessed": 64,
+          "individualShardsTotal": 64,
+          "facilityShardsProcessed": 64,
+          "facilityShardsTotal": 64,
+          "providersRetained": 13445,
+          "facilitiesRetained": 4558,
+          "unresolvedAddresses": 41996,
+          "rawShardsCached": 0,
+          "batches": 0,
+          "maxBatchSize": 0,
+          "jobsTotal": 0,
+          "jobsCompleted": 0,
+          "activeJobs": 0,
+          "shardsPerJob": 5,
+          "shardsSelected": 128,
+          "shardsDownloaded": 0,
+          "shardsParsing": 0,
+          "shardsWaitingWrite": 0,
+          "shardsCommitted": 0,
+          "shardsFailed": 0,
+          "rawCacheBytes": 0,
+          "peakRawCacheBytes": 0,
+          "downloadMs": 0,
+          "parseMs": 0,
+          "ingestMs": 0,
+          "bytesDownloaded": 0,
+          "maxActiveDownloads": 0,
+          "downloadQueueWaitMs": 0,
+          "downloadNetworkMs": 0,
+          "sqliteQueueWaitMs": 0,
+          "sqliteTransactionMs": 0,
+          "maxWriterQueueDepth": 0,
+          "peakRssBytes": 0,
+          "eventLoopDelayP95Ms": 0,
+          "downloadsSucceeded": 0,
+          "downloadsFailed": 0
+        },
+        "errors": [],
+        "files_downloaded": [],
+        "timings": {
+          "downloadMs": 0,
+          "ingestMs": 0,
+          "totalMs": 4
+        },
+        "message": "Existing local database covers Allen, TX 75013 within 30 miles and is 0.1 day(s) old (< 7-day freshness window)."
+      },
+      "performance": {
+        "totalMs": 31,
+        "downloadMs": 0,
+        "parseMs": 0,
+        "indexBuildMs": 0,
+        "indexQueryMs": 24,
+        "shardsFromIndex": 1,
+        "shardsParsed": 0
+      },
+      "scan": {
+        "records_seen": 13445,
+        "records_skipped_no_npi": 0
+      },
+      "freshness": {
+        "indexUrl": "https://api.centene.com/ambetter/reference/cms-data-index.json",
+        "indexRetrievedAt": "2026-12-13T22:42:04.036Z",
         "indexFromCache": true,
         "cacheDir": "/Users/pcaocn/Playground/ambetter-provider-mcp/data/cache"
       }

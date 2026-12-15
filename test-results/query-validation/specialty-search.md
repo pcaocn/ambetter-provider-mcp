@@ -1,7 +1,8 @@
-# Test C — Specialty Search Correctness
+# Test C — Specialty Search Correctness (redo)
 
-All 18 C cases **PASS**. Matching behavior was established from the actual
-source specialty strings and then verified case-by-case.
+All 20 C cases **PASS** (18 specialty cases + 2 exact-city cases). Matching
+behavior was established from the actual source specialty strings and then
+verified case-by-case.
 
 ## How specialty matching works (verified)
 
@@ -13,6 +14,8 @@ source specialty strings and then verified case-by-case.
 - There is **no synonym, abbreviation, or stemming expansion**, and no
   exact-entry mode. Multi-specialty providers match once (provider-row query),
   never duplicated per specialty.
+- **City matching is exact** (whole-name, case-insensitive) — see the last
+  two rows of the table below.
 
 ## Term-by-term results (geo search, Allen 30mi)
 
@@ -33,7 +36,9 @@ source specialty strings and then verified case-by-case.
 | `OBGYN` | 0 | 0 | no such string in source |
 | `Gynecology` | 318 | 390 | same set as the full phrase in practice |
 | `Cardiology` + target plan 2027 | 57 | 70 (DB-wide + plan) | combined specialty+plan+geo filter ✓ |
-| facility search with `specialty` | 0 | — | facilities carry no specialty text (honest empty) |
+| `city=Allen` + Cardiology | 2 | 2 (exact-city recomputed) | only providers with an exact-Allen address |
+| `city=All` | 0 | 0 | partial city terms match nothing (exact matching) |
+| facility search with `specialty=Cardiology` | 0 | — | facilities carry no specialty text (honest empty) |
 
 Geo totals are lower than DB-wide counts solely due to the ≤30mi centroid
 filter (buffer-zone records excluded); every geo total was reproduced
@@ -48,23 +53,26 @@ independently from DB rows + GeoNames centroids.
   `Internal Medicine: Advanced Heart Failure and Transplant Cardiology` 6 +
   `Nuclear Medicine: Nuclear Cardiology` 2 = 160 memberships over 158
   providers (2 providers carry two cardiology entries).
-- **70** = subset of those 158 also listing target HIOS `87226TX0060015` with
-  year 2027 in source `plans[]` (verified against original shard records).
+- **70** = subset of those 158 also listing target HIOS 2027 in source `plans[]`
+  (verified against original shard records).
 - Within the 30-mile search radius: **130** and **57** respectively (MCP totals,
-  independently reproduced).
-- These are **broad text matches over free-text strings**, not exact specialty
-  codes — there is no `207RC0000X`-style code anywhere in this source, which is
-  why NUCC-code queries return explicit `unsupported_taxonomy_code`.
+  independently reproduced). With exact city = Allen: **2**.
+- These are **broad text matches over free-text specialty strings**, not exact
+  specialty codes — there is no `207RC0000X`-style code anywhere in this
+  source, which is why NUCC-code queries return explicit
+  `unsupported_taxonomy_code`.
 
 ## Verified properties
 
 - Correct specialty association: source `specialty[]` ↔ DB `specialties_json`
   exact for all 33 extracted records, including multi-specialty providers
-  (no duplicates in results).
+  (Paula Gillman `1588770804`: 5 specialties preserved, no duplication).
 - No false positives beyond documented substring semantics (e.g. `Pediatric`
   ⊃ `Pediatrics` results is expected substring behavior, not a bug).
 - No false negatives from normalization: case variants behave identically;
   punctuation in terms is matched literally (escape-aware `LIKE`).
+- City terms match whole city names only: `city=Allen` returns only
+  Allen-addressed providers; the partial term `All` returns nothing.
 - Combined filters compose correctly: specialty + plan + geography
   (`Cardiology` + target2027 → 57, independently reproduced).
 - Provider/facility separation intact: facility specialty queries return 0
